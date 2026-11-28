@@ -20,7 +20,7 @@ function NotEnoughCards({ min }: { min: number }) {
 }
 
 export function MatchMode({ cards }: GameModeProps) {
-  const [round, setRound] = useState(() => buildMatchRound(cards, 6));
+  const [round, setRound] = useState(() => buildMatchRound(cards, 10));
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [selectedRight, setSelectedRight] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
@@ -32,7 +32,7 @@ export function MatchMode({ cards }: GameModeProps) {
   }
 
   const restart = () => {
-    setRound(buildMatchRound(cards, 6));
+    setRound(buildMatchRound(cards, 10));
     setSelectedLeft(null);
     setSelectedRight(null);
     setMatchedIds([]);
@@ -267,7 +267,7 @@ export function TrueFalseMode({ cards, language }: GameModeProps) {
 }
 
 export function OpenMemoryMode({ cards }: GameModeProps) {
-  const [tiles, setTiles] = useState(() => buildOpenMemoryBoard(cards, 6));
+  const [tiles, setTiles] = useState(() => buildOpenMemoryBoard(cards, 14));
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [matchedPairIds, setMatchedPairIds] = useState<string[]>([]);
   const [wrongUids, setWrongUids] = useState<[string, string] | null>(null);
@@ -279,7 +279,7 @@ export function OpenMemoryMode({ cards }: GameModeProps) {
   }
 
   const restart = () => {
-    setTiles(buildOpenMemoryBoard(cards, 6));
+    setTiles(buildOpenMemoryBoard(cards, 14));
     setSelectedUid(null);
     setMatchedPairIds([]);
     setWrongUids(null);
