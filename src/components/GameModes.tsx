@@ -23,7 +23,8 @@ export function MatchMode({ cards }: GameModeProps) {
   const [round, setRound] = useState(() => buildMatchRound(cards, 10));
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [selectedRight, setSelectedRight] = useState<string | null>(null);
-  const [matchedIds, setMatchedIds] = useState<string[]>([]);
+  const [matchedLeftIds, setMatchedLeftIds] = useState<string[]>([]);
+  const [matchedRightIds, setMatchedRightIds] = useState<string[]>([]);
   const [wrongPair, setWrongPair] = useState<{ left: string; right: string } | null>(null);
   const [errors, setErrors] = useState(0);
 
@@ -35,14 +36,25 @@ export function MatchMode({ cards }: GameModeProps) {
     setRound(buildMatchRound(cards, 10));
     setSelectedLeft(null);
     setSelectedRight(null);
-    setMatchedIds([]);
+    setMatchedLeftIds([]);
+    setMatchedRightIds([]);
     setWrongPair(null);
     setErrors(0);
   };
 
   const evaluatePair = (leftId: string, rightId: string) => {
-    if (leftId === rightId) {
-      setMatchedIds((prev) => [...prev, leftId]);
+    const leftItem = round.left.find((i) => i.id === leftId);
+    const rightItem = round.right.find((i) => i.id === rightId);
+    if (!leftItem || !rightItem) return;
+
+    const isEquivalent =
+      leftItem.pairId === rightItem.pairId ||
+      leftItem.back.trim().toLowerCase() === rightItem.back.trim().toLowerCase() ||
+      leftItem.front.trim().toLowerCase() === rightItem.front.trim().toLowerCase();
+
+    if (isEquivalent) {
+      setMatchedLeftIds((prev) => [...prev, leftId]);
+      setMatchedRightIds((prev) => [...prev, rightId]);
       setSelectedLeft(null);
       setSelectedRight(null);
     } else {
@@ -56,25 +68,25 @@ export function MatchMode({ cards }: GameModeProps) {
     }
   };
 
-  const handleLeftClick = (pairId: string) => {
-    if (matchedIds.includes(pairId) || wrongPair) return;
+  const handleLeftClick = (itemId: string) => {
+    if (matchedLeftIds.includes(itemId) || wrongPair) return;
     if (selectedRight) {
-      evaluatePair(pairId, selectedRight);
+      evaluatePair(itemId, selectedRight);
     } else {
-      setSelectedLeft(pairId === selectedLeft ? null : pairId);
+      setSelectedLeft(itemId === selectedLeft ? null : itemId);
     }
   };
 
-  const handleRightClick = (pairId: string) => {
-    if (matchedIds.includes(pairId) || wrongPair) return;
+  const handleRightClick = (itemId: string) => {
+    if (matchedRightIds.includes(itemId) || wrongPair) return;
     if (selectedLeft) {
-      evaluatePair(selectedLeft, pairId);
+      evaluatePair(selectedLeft, itemId);
     } else {
-      setSelectedRight(pairId === selectedRight ? null : pairId);
+      setSelectedRight(itemId === selectedRight ? null : itemId);
     }
   };
 
-  const isComplete = matchedIds.length === round.left.length && round.left.length > 0;
+  const isComplete = matchedLeftIds.length === round.left.length && round.left.length > 0;
 
   if (isComplete) {
     return (
@@ -96,22 +108,22 @@ export function MatchMode({ cards }: GameModeProps) {
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
         <span>Combine o card em inglês com a tradução em português</span>
         <span>
-          Pares: {matchedIds.length}/{round.left.length} · Erros: {errors}
+          Pares: {matchedLeftIds.length}/{round.left.length} · Erros: {errors}
         </span>
       </div>
 
       <div className="match-grid">
         <div className="match-col">
           {round.left.map((item) => {
-            const matched = matchedIds.includes(item.pairId);
-            const selected = selectedLeft === item.pairId;
-            const wrong = wrongPair?.left === item.pairId;
+            const matched = matchedLeftIds.includes(item.id);
+            const selected = selectedLeft === item.id;
+            const wrong = wrongPair?.left === item.id;
             return (
               <button
-                key={item.pairId}
+                key={item.id}
                 type="button"
                 disabled={matched}
-                onClick={() => handleLeftClick(item.pairId)}
+                onClick={() => handleLeftClick(item.id)}
                 className={`match-item ${matched ? 'matched' : ''} ${selected ? 'selected' : ''} ${wrong ? 'wrong' : ''}`}
               >
                 {item.text}
@@ -122,15 +134,15 @@ export function MatchMode({ cards }: GameModeProps) {
 
         <div className="match-col">
           {round.right.map((item) => {
-            const matched = matchedIds.includes(item.pairId);
-            const selected = selectedRight === item.pairId;
-            const wrong = wrongPair?.right === item.pairId;
+            const matched = matchedRightIds.includes(item.id);
+            const selected = selectedRight === item.id;
+            const wrong = wrongPair?.right === item.id;
             return (
               <button
-                key={item.pairId}
+                key={item.id}
                 type="button"
                 disabled={matched}
-                onClick={() => handleRightClick(item.pairId)}
+                onClick={() => handleRightClick(item.id)}
                 className={`match-item ${matched ? 'matched' : ''} ${selected ? 'selected' : ''} ${wrong ? 'wrong' : ''}`}
               >
                 {item.text}
@@ -269,7 +281,7 @@ export function TrueFalseMode({ cards, language }: GameModeProps) {
 export function OpenMemoryMode({ cards }: GameModeProps) {
   const [tiles, setTiles] = useState(() => buildOpenMemoryBoard(cards, 14));
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
-  const [matchedPairIds, setMatchedPairIds] = useState<string[]>([]);
+  const [matchedUids, setMatchedUids] = useState<string[]>([]);
   const [wrongUids, setWrongUids] = useState<[string, string] | null>(null);
   const [moves, setMoves] = useState(0);
   const [errors, setErrors] = useState(0);
@@ -281,7 +293,7 @@ export function OpenMemoryMode({ cards }: GameModeProps) {
   const restart = () => {
     setTiles(buildOpenMemoryBoard(cards, 14));
     setSelectedUid(null);
-    setMatchedPairIds([]);
+    setMatchedUids([]);
     setWrongUids(null);
     setMoves(0);
     setErrors(0);
@@ -290,7 +302,7 @@ export function OpenMemoryMode({ cards }: GameModeProps) {
   const handleTileClick = (tileUid: string) => {
     if (wrongUids) return;
     const clicked = tiles.find((t) => t.uid === tileUid);
-    if (!clicked || matchedPairIds.includes(clicked.pairId)) return;
+    if (!clicked || matchedUids.includes(clicked.uid)) return;
 
     if (!selectedUid) {
       setSelectedUid(tileUid);
@@ -312,8 +324,13 @@ export function OpenMemoryMode({ cards }: GameModeProps) {
     }
 
     setMoves((m) => m + 1);
-    if (first.pairId === clicked.pairId) {
-      setMatchedPairIds((prev) => [...prev, clicked.pairId]);
+    const isEquivalent =
+      first.pairId === clicked.pairId ||
+      first.back.trim().toLowerCase() === clicked.back.trim().toLowerCase() ||
+      first.front.trim().toLowerCase() === clicked.front.trim().toLowerCase();
+
+    if (isEquivalent) {
+      setMatchedUids((prev) => [...prev, first.uid, clicked.uid]);
       setSelectedUid(null);
     } else {
       setErrors((e) => e + 1);
@@ -326,7 +343,8 @@ export function OpenMemoryMode({ cards }: GameModeProps) {
   };
 
   const totalPairs = tiles.length / 2;
-  const isComplete = matchedPairIds.length === totalPairs && totalPairs > 0;
+  const matchedPairsCount = matchedUids.length / 2;
+  const isComplete = matchedPairsCount === totalPairs && totalPairs > 0;
 
   if (isComplete) {
     return (
@@ -348,13 +366,13 @@ export function OpenMemoryMode({ cards }: GameModeProps) {
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
         <span>Selecione o cartão em inglês e o cartão correspondente em português</span>
         <span>
-          Pares: {matchedPairIds.length}/{totalPairs} · Erros: {errors}
+          Pares: {matchedPairsCount}/{totalPairs} · Erros: {errors}
         </span>
       </div>
 
       <div className="memory-grid">
         {tiles.map((tile) => {
-          const matched = matchedPairIds.includes(tile.pairId);
+          const matched = matchedUids.includes(tile.uid);
           const selected = selectedUid === tile.uid;
           const wrong = wrongUids?.includes(tile.uid) ?? false;
 

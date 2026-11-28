@@ -242,7 +242,23 @@ export function StudyView({
     );
   }
 
-  const comparison = revealed && isWriteChallenge ? compareTypedAnswer(typedAnswer, currentCard.front) : null;
+  const comparison = (() => {
+    if (!revealed || !isWriteChallenge || !currentCard) return null;
+    if (isListenMode) {
+      return compareTypedAnswer(typedAnswer, currentCard.front);
+    }
+    const equivalentTargets = deckCards
+      .filter((c) => c.back.trim().toLowerCase() === currentCard.back.trim().toLowerCase())
+      .map((c) => c.front);
+    const targets = equivalentTargets.length > 0 ? equivalentTargets : [currentCard.front];
+    for (const target of targets) {
+      const candidate = compareTypedAnswer(typedAnswer, target);
+      if (candidate.isNormalizedMatch) {
+        return candidate;
+      }
+    }
+    return compareTypedAnswer(typedAnswer, currentCard.front);
+  })();
 
   const handleTypingSubmit = (e: React.FormEvent) => {
     e.preventDefault();

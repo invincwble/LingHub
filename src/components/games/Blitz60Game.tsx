@@ -82,7 +82,16 @@ export function Blitz60Game({ cards, bestScore, bestStreak, onUpdateRecords, onB
 
   const handleAnswer = (opt: string) => {
     if (!started || isFinished) return;
-    const isCorrect = opt.trim().toLowerCase() === question.answer.trim().toLowerCase();
+    const normOpt = opt.trim().toLowerCase();
+    const normPrompt = question.prompt.trim().toLowerCase();
+    const isReverse = question.directionLabel === 'PT → EN';
+    const isCorrect =
+      normOpt === question.answer.trim().toLowerCase() ||
+      cards.some((c) =>
+        isReverse
+          ? c.back.trim().toLowerCase() === normPrompt && c.front.trim().toLowerCase() === normOpt
+          : c.front.trim().toLowerCase() === normPrompt && c.back.trim().toLowerCase() === normOpt,
+      );
 
     if (isCorrect) {
       const nextStreak = streak + 1;
