@@ -135,9 +135,8 @@ export function App() {
 
   const studyQueue = useMemo(() => {
     if (screen.name !== 'study' || !activeDeck) return [];
-    const remainingNewToday = Math.max(0, activeDeck.newCardsPerDay - data.stats.todayNew);
-    return getStudyQueue(data.cards, activeDeck.id, remainingNewToday);
-  }, [screen, activeDeck, data.cards, data.stats.todayNew]);
+    return getStudyQueue(data.cards, activeDeck.id, activeDeck.newCardsPerDay);
+  }, [screen, activeDeck, data.cards]);
 
   const handleRateCard = (card: Card, rating: ReviewRating) => {
     const updatedCard = scheduleCard(card, rating);
