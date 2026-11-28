@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { loadShorts, saveShorts } from '../storage/storage';
-import type { Deck, ShortVideoItem } from '../types/anki';
+import type { ShortVideoItem } from '../types/anki';
 import { extractYouTubeId, fetchYouTubeMeta } from '../utils/lyrics';
 import {
   buildForYouQuery,
@@ -35,12 +35,11 @@ const TOPIC_QUERIES = [
 
 interface ShortsViewProps {
   youtubeApiKey: string;
-  decks: Deck[];
   onOpenSettings: () => void;
-  onSaveWordToDeck: (deckId: string, word: string) => void;
+  onSaveWord: (word: string) => boolean;
 }
 
-export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToDeck }: ShortsViewProps) {
+export function ShortsView({ youtubeApiKey, onOpenSettings, onSaveWord }: ShortsViewProps) {
   const [topicId, setTopicId] = useState<(typeof TOPIC_QUERIES)[number]['id']>(
     youtubeApiKey.trim() ? 'foryou' : 'saved',
   );
@@ -413,39 +412,38 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
               </div>
             </div>
 
-            {decks.length > 0 && (
-              <form
-                className="shorts-meta-card"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!quickWord.trim()) return;
-                  onSaveWordToDeck(decks[0].id, quickWord.trim());
-                  setSavedToast(`"${quickWord.trim()}" salvo em ${decks[0].name}!`);
-                  setQuickWord('');
-                  window.setTimeout(() => setSavedToast(''), 2500);
-                }}
-              >
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                  Anotar palavra do vídeo em {decks[0].name}
-                </label>
-                <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.45rem' }}>
-                  <input
-                    className="input"
-                    placeholder="Ex: figure out"
-                    value={quickWord}
-                    onChange={(e) => setQuickWord(e.target.value)}
-                  />
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    <Plus size={15} />
-                  </button>
+            <form
+              className="shorts-meta-card"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!quickWord.trim()) return;
+                const word = quickWord.trim();
+                const added = onSaveWord(word);
+                setSavedToast(added ? `"${word}" salvo em Minhas Palavras!` : `"${word}" já está salva!`);
+                setQuickWord('');
+                window.setTimeout(() => setSavedToast(''), 2500);
+              }}
+            >
+              <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                Anotar palavra do vídeo em Minhas Palavras
+              </label>
+              <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.45rem' }}>
+                <input
+                  className="input"
+                  placeholder="Ex: figure out"
+                  value={quickWord}
+                  onChange={(e) => setQuickWord(e.target.value)}
+                />
+                <button type="submit" className="btn btn-primary btn-sm">
+                  <Plus size={15} />
+                </button>
+              </div>
+              {savedToast && (
+                <div style={{ fontSize: '0.8rem', color: 'var(--accent-review)', marginTop: '0.35rem' }}>
+                  {savedToast}
                 </div>
-                {savedToast && (
-                  <div style={{ fontSize: '0.8rem', color: 'var(--accent-review)', marginTop: '0.35rem' }}>
-                    {savedToast}
-                  </div>
-                )}
-              </form>
-            )}
+              )}
+            </form>
           </div>
         </div>
       )}

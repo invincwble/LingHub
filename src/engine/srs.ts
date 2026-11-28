@@ -143,8 +143,8 @@ export interface DeckDueCounts {
   totalCards: number;
 }
 
-export function getDeckDueCounts(cards: Card[], deckId: string, now = Date.now()): DeckDueCounts {
-  const deckCards = cards.filter((c) => c.deckId === deckId);
+export function getDeckDueCounts(cards: Card[], deckId?: string, now = Date.now()): DeckDueCounts {
+  const deckCards = deckId ? cards.filter((c) => c.deckId === deckId) : cards;
   let newCount = 0;
   let learningCount = 0;
   let reviewCount = 0;
@@ -170,11 +170,11 @@ export function getDeckDueCounts(cards: Card[], deckId: string, now = Date.now()
 
 export function getStudyQueue(
   cards: Card[],
-  deckId: string,
+  deckId: string | undefined,
   newCardsLimit: number,
   now = Date.now(),
 ): Card[] {
-  const deckCards = cards.filter((c) => c.deckId === deckId);
+  const deckCards = deckId ? cards.filter((c) => c.deckId === deckId) : cards;
 
   const learningDue = deckCards
     .filter((c) => (c.state === 'learning' || c.state === 'relearning') && c.due <= now)

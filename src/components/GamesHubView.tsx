@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { CloudRain, Gamepad2, Play, Swords, Trophy, Zap } from 'lucide-react';
-import type { Card, Deck, GameRecords } from '../types/anki';
+import type { Card, GameRecords } from '../types/anki';
 import { Blitz60Game } from './games/Blitz60Game';
 import { RpgBattleGame } from './games/RpgBattleGame';
 import { WordRainGame } from './games/WordRainGame';
@@ -8,21 +8,15 @@ import { WordRainGame } from './games/WordRainGame';
 type ActiveGame = null | 'rpg' | 'rain' | 'blitz';
 
 interface GamesHubViewProps {
-  decks: Deck[];
   cards: Card[];
   records: GameRecords;
   onUpdateRecords: (updater: (prev: GameRecords) => GameRecords) => void;
 }
 
-export function GamesHubView({ decks, cards, records, onUpdateRecords }: GamesHubViewProps) {
-  const [selectedDeckId, setSelectedDeckId] = useState<string>('all');
+export function GamesHubView({ cards, records, onUpdateRecords }: GamesHubViewProps) {
   const [activeGame, setActiveGame] = useState<ActiveGame>(null);
 
-  const playableCards = useMemo(() => {
-    if (selectedDeckId === 'all') return cards;
-    return cards.filter((c) => c.deckId === selectedDeckId);
-  }, [cards, selectedDeckId]);
-
+  const playableCards = cards;
   const hasEnoughCards = playableCards.length >= 2;
 
   if (activeGame === 'rpg' && hasEnoughCards) {
@@ -83,35 +77,16 @@ export function GamesHubView({ decks, cards, records, onUpdateRecords }: GamesHu
             <Gamepad2 size={22} /> Arena de Jogos
           </h2>
           <div className="stat-label">
-            Transforme seus próprios baralhos em desafios rápidos com recordes salvos na sua conta.
+            Pratique suas palavras de inglês em desafios rápidos com recordes salvos na sua conta.
           </div>
         </div>
-
-        <div style={{ minWidth: 210 }}>
-          <select
-            className="select"
-            value={selectedDeckId}
-            onChange={(e) => setSelectedDeckId(e.target.value)}
-            aria-label="Escolher baralho para jogar"
-          >
-            <option value="all">Todos os Baralhos ({cards.length} cards)</option>
-            {decks.map((d) => {
-              const count = cards.filter((c) => c.deckId === d.id).length;
-              return (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({count} cards)
-                </option>
-              );
-            })}
-          </select>
-        </div>
+        <span className="pill">{cards.length} palavras disponíveis</span>
       </div>
 
       {!hasEnoughCards && (
         <div className="deck-card" style={{ marginBottom: '1.25rem', borderColor: 'rgba(245, 158, 11, 0.45)' }}>
           <p className="deck-desc" style={{ color: 'var(--text)' }}>
-            Adicione pelo menos <strong>2 cards</strong> no baralho selecionado (ou crie um baralho na aba{' '}
-            <strong>Baralhos</strong>) para liberar os jogos!
+            Adicione pelo menos <strong>2 palavras</strong> na aba <strong>Palavras</strong> para liberar os jogos!
           </p>
         </div>
       )}

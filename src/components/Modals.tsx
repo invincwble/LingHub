@@ -135,7 +135,7 @@ export function CardModal({
   onClose,
   onSave,
 }: CardModalProps) {
-  const [deckId, setDeckId] = useState(initial?.deckId ?? defaultDeckId);
+  const [deckId] = useState(initial?.deckId ?? defaultDeckId);
   const [front, setFront] = useState(initial?.front ?? '');
   const [back, setBack] = useState(initial?.back ?? '');
   const [phonetic, setPhonetic] = useState(initial?.phonetic ?? '');
@@ -205,10 +205,10 @@ export function CardModal({
 
     const normalized = cleanFront.toLowerCase();
     const isDuplicate = cards.some(
-      (c) => c.deckId === deckId && c.id !== initial?.id && c.front.trim().toLowerCase() === normalized,
+      (c) => c.id !== initial?.id && c.front.trim().toLowerCase() === normalized,
     );
     if (isDuplicate) {
-      setDuplicateError('Essa palavra/frase já existe neste baralho.');
+      setDuplicateError('Essa palavra/frase já existe em Minhas Palavras.');
       return;
     }
     setDuplicateError('');
@@ -229,26 +229,15 @@ export function CardModal({
     <div className="modal-backdrop">
       <form className="modal" onSubmit={handleSubmit}>
         <div className="modal-header">
-          <h3>{initial ? 'Editar Card' : 'Novo Card'}</h3>
+          <h3>{initial ? 'Editar Palavra' : 'Nova Palavra'}</h3>
           <button type="button" className="btn btn-sm btn-icon" onClick={onClose}>
             <X size={16} />
           </button>
         </div>
 
         <div className="form-field">
-          <label>Baralho</label>
-          <select className="select" value={deckId} onChange={(e) => setDeckId(e.target.value)}>
-            {decks.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="form-field">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <label>Frente (Palavra ou frase no idioma de estudo)</label>
+            <label>Frente (Palavra ou frase em inglês)</label>
             <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <button
                 type="button"

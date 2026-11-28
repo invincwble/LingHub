@@ -19,7 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { Deck, SongItem } from '../types/anki';
+import type { SongItem } from '../types/anki';
 import {
   buildLyricBlanks,
   extractYouTubeId,
@@ -542,14 +542,13 @@ function LyricsSyncEditor({ song, onCancel, onSaveLyrics }: LyricsSyncEditorProp
 
 interface LingoClipPlayerProps {
   song: SongItem;
-  decks: Deck[];
   onBack: () => void;
   onOpenSync: () => void;
   onUpdateBestScore: (songId: string, score: number) => void;
-  onSaveWordToDeck: (deckId: string, word: string) => void;
+  onSaveWord: (word: string) => boolean;
 }
 
-function LingoClipPlayer({ song, decks, onBack, onOpenSync, onUpdateBestScore, onSaveWordToDeck }: LingoClipPlayerProps) {
+function LingoClipPlayer({ song, onBack, onOpenSync, onUpdateBestScore, onSaveWord }: LingoClipPlayerProps) {
   const [difficulty, setDifficulty] = useState<MusicDifficulty>('medium');
   const [inputMode, setInputMode] = useState<'choice' | 'type'>('choice');
   const [autoPause, setAutoPause] = useState(true);
@@ -968,23 +967,21 @@ function LingoClipPlayer({ song, decks, onBack, onOpenSync, onUpdateBestScore, o
                     </form>
                   )}
 
-                  {decks.length > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          const clean = activeBlankEntry.token.raw.replace(/^[^A-Za-zÀ-ÿ0-9']+|[^A-Za-zÀ-ÿ0-9']+$/g, '');
-                          onSaveWordToDeck(decks[0].id, clean);
-                          setSavedToast(`"${clean}" salvo em ${decks[0].name}!`);
-                          window.setTimeout(() => setSavedToast(''), 2500);
-                        }}
-                      >
-                        <Plus size={14} /> Salvar palavra no baralho ({decks[0].name})
-                      </button>
-                      {savedToast && <span style={{ fontSize: '0.8rem', color: 'var(--accent-review)' }}>{savedToast}</span>}
-                    </div>
-                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        const clean = activeBlankEntry.token.raw.replace(/^[^A-Za-zÀ-ÿ0-9']+|[^A-Za-zÀ-ÿ0-9']+$/g, '');
+                        const added = onSaveWord(clean);
+                        setSavedToast(added ? `"${clean}" salvo em Minhas Palavras!` : `"${clean}" já está salva!`);
+                        window.setTimeout(() => setSavedToast(''), 2500);
+                      }}
+                    >
+                      <Plus size={14} /> Salvar palavra
+                    </button>
+                    {savedToast && <span style={{ fontSize: '0.8rem', color: 'var(--accent-review)' }}>{savedToast}</span>}
+                  </div>
                 </div>
               )}
             </>
@@ -997,22 +994,20 @@ function LingoClipPlayer({ song, decks, onBack, onOpenSync, onUpdateBestScore, o
 
 interface MusicViewProps {
   songs: SongItem[];
-  decks: Deck[];
   onAddSong: (song: Omit<SongItem, 'id' | 'createdAt'>) => void;
   onUpdateSong: (songId: string, values: Omit<SongItem, 'id' | 'createdAt'>) => void;
   onDeleteSong: (songId: string) => void;
   onUpdateBestScore: (songId: string, score: number) => void;
-  onSaveWordToDeck: (deckId: string, word: string) => void;
+  onSaveWord: (word: string) => boolean;
 }
 
 export function MusicView({
   songs,
-  decks,
   onAddSong,
   onUpdateSong,
   onDeleteSong,
   onUpdateBestScore,
-  onSaveWordToDeck,
+  onSaveWord,
 }: MusicViewProps) {
   const [activeSongId, setActiveSongId] = useState<string | null>(null);
   const [syncingSongId, setSyncingSongId] = useState<string | null>(null);
@@ -1048,11 +1043,10 @@ export function MusicView({
     return (
       <LingoClipPlayer
         song={activeSong}
-        decks={decks}
         onBack={() => setActiveSongId(null)}
         onOpenSync={() => setSyncingSongId(activeSong.id)}
         onUpdateBestScore={onUpdateBestScore}
-        onSaveWordToDeck={onSaveWordToDeck}
+        onSaveWord={onSaveWord}
       />
     );
   }

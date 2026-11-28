@@ -6,7 +6,6 @@ import {
   Cloud,
   Edit3,
   Flame,
-  FolderOpen,
   Gamepad2,
   Layers,
   LogOut,
@@ -14,15 +13,19 @@ import {
   Music,
   Play,
   Plus,
+  RotateCcw,
+  Search,
   Settings,
   Sun,
+  Trash2,
   Trophy,
+  Upload,
   User as UserIcon,
+  Volume2,
 } from 'lucide-react';
 import { AuthModal } from './components/AuthModal';
-import { DeckDetailView } from './components/DeckDetailView';
 import { GamesHubView } from './components/GamesHubView';
-import { BulkImportModal, CardModal, DeckModal, SettingsBackupModal } from './components/Modals';
+import { BulkImportModal, CardModal, SettingsBackupModal } from './components/Modals';
 import { MusicView } from './components/MusicView';
 import { ShortsView } from './components/ShortsView';
 import { StudyView } from './components/StudyView';
@@ -37,29 +40,39 @@ import {
   saveAppData,
 } from './storage/storage';
 import type { AppData, Card, Deck, ReviewRating, SongItem } from './types/anki';
+import { isSpeechSupported, speakText } from './utils/speech';
 
 type Screen =
   | { name: 'home' }
-  | { name: 'deck'; deckId: string }
-  | { name: 'study'; deckId: string }
+  | { name: 'study' }
   | { name: 'music' }
   | { name: 'shorts' }
   | { name: 'games' };
 
+const DEFAULT_ENGLISH_DECK: Deck = {
+  id: 'deck-en',
+  name: 'Inglês',
+  description: 'Seu vocabulário de inglês',
+  language: 'en-US',
+  nativeLanguage: 'pt-BR',
+  newCardsPerDay: 50,
+  reviewsPerDay: 200,
+  createdAt: 0,
+};
+
 export function App() {
   const [data, setData] = useState<AppData>(() => loadAppData());
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const [wordQuery, setWordQuery] = useState('');
 
-  const [deckModal, setDeckModal] = useState<{ open: boolean; editing: Deck | null }>({
+  const primaryDeck = data.decks[0] ?? DEFAULT_ENGLISH_DECK;
+  const effectiveDecks = data.decks.length > 0 ? data.decks : [DEFAULT_ENGLISH_DECK];
+
+  const [cardModal, setCardModal] = useState<{ open: boolean; editing: Card | null }>({
     open: false,
     editing: null,
   });
-  const [cardModal, setCardModal] = useState<{ open: boolean; editing: Card | null; deckId: string }>({
-    open: false,
-    editing: null,
-    deckId: data.decks[0]?.id ?? '',
-  });
-  const [bulkImportDeckId, setBulkImportDeckId] = useState<string | null>(null);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -122,20 +135,23 @@ export function App() {
     document.documentElement.setAttribute('data-theme', data.settings.theme);
   }, [data.settings.theme]);
 
-  const totalDueAll = useMemo(
-    () => data.decks.reduce((acc, d) => acc + getDeckDueCounts(data.cards, d.id).totalDue, 0),
-    [data.decks, data.cards],
-  );
-
-  const activeDeck = useMemo(() => {
-    if (screen.name !== 'deck' && screen.name !== 'study') return null;
-    return data.decks.find((d) => d.id === screen.deckId) ?? null;
-  }, [screen, data.decks]);
+  const dueCounts = useMemo(() => getDeckDueCounts(data.cards), [data.cards]);
 
   const studyQueue = useMemo(() => {
-    if (screen.name !== 'study' || !activeDeck) return [];
-    return getStudyQueue(data.cards, activeDeck.id, activeDeck.newCardsPerDay);
-  }, [screen, activeDeck, data.cards]);
+    if (screen.name !== 'study') return [];
+    return getStudyQueue(data.cards, undefined, Math.max(50, primaryDeck.newCardsPerDay));
+  }, [screen.name, data.cards, primaryDeck.newCardsPerDay]);
+
+  const filteredWords = useMemo(() => {
+    const q = wordQuery.trim().toLowerCase();
+    if (!q) return data.cards;
+    return data.cards.filter(
+      (c) =>
+        c.front.toLowerCase().includes(q) ||
+        c.back.toLowerCase().includes(q) ||
+        (c.phonetic && c.phonetic.toLowerCase().includes(q)),
+    );
+  }, [data.cards, wordQuery]);
 
   const handleRateCard = (card: Card, rating: ReviewRating) => {
     const updatedCard = scheduleCard(card, rating);
@@ -146,49 +162,6 @@ export function App() {
       cards: prev.cards.map((c) => (c.id === card.id ? updatedCard : c)),
       stats: recordReviewInStats(prev.stats, wasNew),
     }));
-  };
-
-  const handleSaveDeck = (values: {
-    name: string;
-    description: string;
-    language: string;
-    newCardsPerDay: number;
-  }) => {
-    if (deckModal.editing) {
-      const editingId = deckModal.editing.id;
-      setData((prev) => ({
-        ...prev,
-        decks: prev.decks.map((d) => (d.id === editingId ? { ...d, ...values } : d)),
-      }));
-    } else {
-      const newDeck: Deck = {
-        id: `deck-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: values.name,
-        description: values.description,
-        language: values.language,
-        nativeLanguage: 'pt-BR',
-        newCardsPerDay: values.newCardsPerDay,
-        reviewsPerDay: 100,
-        createdAt: Date.now(),
-      };
-      setData((prev) => ({
-        ...prev,
-        decks: [...prev.decks, newDeck],
-      }));
-    }
-    setDeckModal({ open: false, editing: null });
-  };
-
-  const handleDeleteDeck = (deckId: string) => {
-    if (!window.confirm('Excluir este baralho e todos os seus cards?')) return;
-    setData((prev) => ({
-      ...prev,
-      decks: prev.decks.filter((d) => d.id !== deckId),
-      cards: prev.cards.filter((c) => c.deckId !== deckId),
-    }));
-    if ((screen.name === 'deck' || screen.name === 'study') && screen.deckId === deckId) {
-      setScreen({ name: 'home' });
-    }
   };
 
   const handleSaveCard = (values: {
@@ -225,7 +198,7 @@ export function App() {
     } else {
       const newCard = createNewCard({
         id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        deckId: values.deckId,
+        deckId: values.deckId || primaryDeck.id,
         front: values.front,
         back: values.back,
         phonetic: values.phonetic || undefined,
@@ -236,22 +209,19 @@ export function App() {
       });
       setData((prev) => ({
         ...prev,
+        decks: prev.decks.length > 0 ? prev.decks : [DEFAULT_ENGLISH_DECK],
         cards: [newCard, ...prev.cards],
       }));
     }
-    setCardModal({ open: false, editing: null, deckId: values.deckId });
+    setCardModal({ open: false, editing: null });
   };
 
   const handleBulkImport = (text: string) => {
-    if (!bulkImportDeckId) return;
-    const imported = parseBulkCardsText(text, bulkImportDeckId);
+    const targetDeckId = primaryDeck.id;
+    const imported = parseBulkCardsText(text, targetDeckId);
     if (imported.length > 0) {
       setData((prev) => {
-        const existingSet = new Set(
-          prev.cards
-            .filter((c) => c.deckId === bulkImportDeckId)
-            .map((c) => c.front.trim().toLowerCase()),
-        );
+        const existingSet = new Set(prev.cards.map((c) => c.front.trim().toLowerCase()));
         const uniqueNew: Card[] = [];
         for (const card of imported) {
           const key = card.front.trim().toLowerCase();
@@ -262,11 +232,12 @@ export function App() {
         }
         return {
           ...prev,
+          decks: prev.decks.length > 0 ? prev.decks : [DEFAULT_ENGLISH_DECK],
           cards: [...uniqueNew, ...prev.cards],
         };
       });
     }
-    setBulkImportDeckId(null);
+    setBulkImportOpen(false);
   };
 
   const handleDeleteCard = (cardId: string) => {
@@ -332,31 +303,30 @@ export function App() {
     }));
   };
 
-  const handleSaveSongWordToDeck = (deckId: string, word: string) => {
+  const handleSaveWord = (word: string): boolean => {
     const clean = word.trim();
-    if (!clean) return;
+    if (!clean) return false;
     const key = clean.toLowerCase();
-    const alreadyExists = data.cards.some(
-      (c) => c.deckId === deckId && c.front.trim().toLowerCase() === key,
-    );
+    const alreadyExists = data.cards.some((c) => c.front.trim().toLowerCase() === key);
     if (alreadyExists) {
-      window.alert('Essa palavra já existe neste baralho.');
-      return;
+      return false;
     }
     const newCard = createNewCard({
       id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      deckId,
+      deckId: primaryDeck.id,
       front: clean,
       back: '(Adicione a tradução)',
-      tags: ['music'],
+      tags: ['inglês'],
     });
     setData((prev) => ({
       ...prev,
+      decks: prev.decks.length > 0 ? prev.decks : [DEFAULT_ENGLISH_DECK],
       cards: [newCard, ...prev.cards],
     }));
+    return true;
   };
 
-  const isDecksSection = screen.name === 'home' || screen.name === 'deck' || screen.name === 'study';
+  const isWordsSection = screen.name === 'home' || screen.name === 'study';
 
   const toggleTheme = () =>
     setData((prev) => ({
@@ -382,11 +352,11 @@ export function App() {
           <nav className="sidebar-nav">
             <button
               type="button"
-              className={`sidebar-link ${isDecksSection ? 'active' : ''}`}
+              className={`sidebar-link ${isWordsSection ? 'active' : ''}`}
               onClick={() => setScreen({ name: 'home' })}
             >
               <BookOpen size={17} />
-              <span>Baralhos</span>
+              <span>Palavras</span>
             </button>
 
             <button
@@ -423,16 +393,9 @@ export function App() {
             type="button"
             className="btn btn-sm"
             style={{ width: '100%' }}
-            disabled={data.decks.length === 0}
-            onClick={() =>
-              setCardModal({
-                open: true,
-                editing: null,
-                deckId: activeDeck?.id ?? data.decks[0]?.id ?? '',
-              })
-            }
+            onClick={() => setCardModal({ open: true, editing: null })}
           >
-            <Plus size={15} /> Novo Card
+            <Plus size={15} /> Nova Palavra
           </button>
 
           <div className="sidebar-tools-row">
@@ -534,23 +497,20 @@ export function App() {
           {screen.name === 'music' ? (
             <MusicView
               songs={data.songs}
-              decks={data.decks}
               onAddSong={handleAddSong}
               onUpdateSong={handleUpdateSong}
               onDeleteSong={handleDeleteSong}
               onUpdateBestScore={handleUpdateSongScore}
-              onSaveWordToDeck={handleSaveSongWordToDeck}
+              onSaveWord={handleSaveWord}
             />
           ) : screen.name === 'shorts' ? (
             <ShortsView
               youtubeApiKey={data.settings.youtubeApiKey ?? ''}
-              decks={data.decks}
               onOpenSettings={() => setSettingsOpen(true)}
-              onSaveWordToDeck={handleSaveSongWordToDeck}
+              onSaveWord={handleSaveWord}
             />
           ) : screen.name === 'games' ? (
             <GamesHubView
-              decks={data.decks}
               cards={data.cards}
               records={data.gameRecords}
               onUpdateRecords={(updater) =>
@@ -560,14 +520,14 @@ export function App() {
                 }))
               }
             />
-          ) : screen.name === 'study' && activeDeck ? (
+          ) : screen.name === 'study' ? (
             <StudyView
-              deck={activeDeck}
-              deckCards={data.cards.filter((c) => c.deckId === activeDeck.id)}
+              deck={primaryDeck}
+              deckCards={data.cards}
               queue={studyQueue}
               settings={data.settings}
               onRateCard={handleRateCard}
-              onEditCard={(card) => setCardModal({ open: true, editing: card, deckId: card.deckId })}
+              onEditCard={(card) => setCardModal({ open: true, editing: card })}
               onChangeStudyMode={(studyMode) =>
                 setData((prev) => ({
                   ...prev,
@@ -575,18 +535,6 @@ export function App() {
                 }))
               }
               onBack={() => setScreen({ name: 'home' })}
-            />
-          ) : screen.name === 'deck' && activeDeck ? (
-            <DeckDetailView
-              deck={activeDeck}
-              cards={data.cards.filter((c) => c.deckId === activeDeck.id)}
-              onBack={() => setScreen({ name: 'home' })}
-              onStartStudy={() => setScreen({ name: 'study', deckId: activeDeck.id })}
-              onAddCard={() => setCardModal({ open: true, editing: null, deckId: activeDeck.id })}
-              onBulkImport={() => setBulkImportDeckId(activeDeck.id)}
-              onEditCard={(card) => setCardModal({ open: true, editing: card, deckId: card.deckId })}
-              onDeleteCard={handleDeleteCard}
-              onResetCard={handleResetCard}
             />
           ) : (
             <>
@@ -608,7 +556,7 @@ export function App() {
                 <div className="stat-box">
                   <Layers size={24} color="var(--accent-new)" />
                   <div>
-                    <div className="stat-value">{totalDueAll}</div>
+                    <div className="stat-value">{dueCounts.totalDue}</div>
                     <div className="stat-label">Pendentes agora</div>
                   </div>
                 </div>
@@ -616,76 +564,147 @@ export function App() {
                   <BookOpen size={24} color="var(--primary)" />
                   <div>
                     <div className="stat-value">{data.cards.length}</div>
-                    <div className="stat-label">Total de cards</div>
+                    <div className="stat-label">Total de palavras</div>
                   </div>
                 </div>
               </div>
 
-              <div className="section-header">
-                <h2 className="section-title">Seus Baralhos</h2>
-                <button className="btn btn-primary btn-sm" onClick={() => setDeckModal({ open: true, editing: null })}>
-                  <Plus size={16} /> Novo Baralho
-                </button>
-              </div>
+              {/* Unified English Study Hero Card */}
+              <div className="deck-card" style={{ marginBottom: '1.5rem' }}>
+                <div className="section-header" style={{ marginBottom: 0 }}>
+                  <div>
+                    <h2 className="section-title">Vocabulário de Inglês</h2>
+                    <p className="deck-desc">
+                      Suas palavras salvas com repetição espaçada, pronúncia e modos de prática.
+                    </p>
+                  </div>
 
-              {data.decks.length === 0 ? (
-                <div className="deck-card" style={{ textAlign: 'center', padding: '2.5rem 1.25rem', alignItems: 'center' }}>
-                  <p className="deck-desc" style={{ maxWidth: 420 }}>
-                    Você ainda não tem baralhos. Crie seu primeiro baralho de inglês ou de outro idioma para começar!
-                  </p>
-                  <button className="btn btn-primary" onClick={() => setDeckModal({ open: true, editing: null })}>
-                    <Plus size={16} /> Criar Primeiro Baralho
+                  <div className="due-pills">
+                    <span className="pill pill-new">Novas: {dueCounts.newCount}</span>
+                    <span className="pill pill-learn">Aprendendo: {dueCounts.learningCount}</span>
+                    <span className="pill pill-review">Revisão: {dueCounts.reviewCount}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <button
+                    className="btn btn-primary"
+                    style={{ flex: 1, minWidth: 180 }}
+                    onClick={() => setScreen({ name: 'study' })}
+                    disabled={data.cards.length === 0}
+                  >
+                    <Play size={16} />{' '}
+                    {dueCounts.totalDue > 0
+                      ? `Estudar (${dueCounts.totalDue})`
+                      : data.cards.length > 0
+                        ? 'Praticar / Jogos'
+                        : 'Sem palavras'}
+                  </button>
+                  <button className="btn" onClick={() => setCardModal({ open: true, editing: null })}>
+                    <Plus size={16} /> Nova Palavra
+                  </button>
+                  <button className="btn" onClick={() => setBulkImportOpen(true)}>
+                    <Upload size={15} /> Importar em Lote
                   </button>
                 </div>
+              </div>
+
+              <div className="section-header">
+                <h3 className="section-title" style={{ fontSize: '1.08rem' }}>
+                  Minhas Palavras ({data.cards.length})
+                </h3>
+              </div>
+
+              <div className="search-bar">
+                <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+                  <Search
+                    size={16}
+                    style={{
+                      position: 'absolute',
+                      left: 12,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: 'var(--text-muted)',
+                    }}
+                  />
+                  <input
+                    className="input"
+                    style={{ paddingLeft: '2.2rem' }}
+                    placeholder="Buscar palavra, tradução ou pronúncia..."
+                    value={wordQuery}
+                    onChange={(e) => setWordQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {filteredWords.length === 0 ? (
+                <div className="deck-card" style={{ textAlign: 'center', padding: '2.25rem 1.25rem', alignItems: 'center' }}>
+                  <p className="deck-desc" style={{ maxWidth: 420 }}>
+                    {data.cards.length === 0
+                      ? 'Você ainda não salvou nenhuma palavra. Adicione sua primeira palavra em inglês acima!'
+                      : 'Nenhuma palavra encontrada para essa busca.'}
+                  </p>
+                  {data.cards.length === 0 && (
+                    <button className="btn btn-primary" onClick={() => setCardModal({ open: true, editing: null })}>
+                      <Plus size={16} /> Adicionar Primeira Palavra
+                    </button>
+                  )}
+                </div>
               ) : (
-                <div className="decks-grid">
-                  {data.decks.map((deck) => {
-                    const counts = getDeckDueCounts(data.cards, deck.id);
-                    return (
-                      <div key={deck.id} className="deck-card">
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                            <h3 className="deck-title">{deck.name}</h3>
-                            <div style={{ display: 'flex', gap: '0.25rem' }}>
-                              <button
-                                className="btn btn-sm btn-icon"
-                                title="Editar baralho"
-                                onClick={() => setDeckModal({ open: true, editing: deck })}
-                              >
-                                <Edit3 size={14} />
-                              </button>
-                            </div>
+                <div className="cards-list">
+                  {filteredWords.map((card) => (
+                    <div key={card.id} className="card-row">
+                      <div className="card-row-main">
+                        <div className="card-row-front">{card.front}</div>
+                        <div className="card-row-back">{card.back}</div>
+                        {card.phonetic && (
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                            {card.phonetic}
                           </div>
-                          <p className="deck-desc">{deck.description || 'Sem descrição.'}</p>
-                        </div>
-
-                        <div className="due-pills">
-                          <span className="pill pill-new">Novos: {counts.newCount}</span>
-                          <span className="pill pill-learn">Aprendendo: {counts.learningCount}</span>
-                          <span className="pill pill-review">Revisão: {counts.reviewCount}</span>
-                        </div>
-
-                        <div className="deck-actions">
-                          <button
-                            className="btn btn-primary"
-                            style={{ flex: 1 }}
-                            onClick={() => setScreen({ name: 'study', deckId: deck.id })}
-                            disabled={counts.totalCards === 0}
-                          >
-                            <Play size={16} />{' '}
-                            {counts.totalDue > 0
-                              ? `Estudar (${counts.totalDue})`
-                              : counts.totalCards > 0
-                                ? 'Praticar / Jogos'
-                                : 'Sem cards'}
-                          </button>
-                          <button className="btn" onClick={() => setScreen({ name: 'deck', deckId: deck.id })}>
-                            <FolderOpen size={16} /> Cards ({counts.totalCards})
-                          </button>
-                        </div>
+                        )}
                       </div>
-                    );
-                  })}
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <span className="pill">
+                          {card.state === 'new'
+                            ? 'Nova'
+                            : card.state === 'review'
+                              ? `${card.interval}d`
+                              : 'Aprendendo'}
+                        </span>
+                        {isSpeechSupported() && (
+                          <button
+                            className="btn btn-sm btn-icon"
+                            title="Ouvir pronúncia"
+                            onClick={() => speakText(card.front, 'en-US')}
+                          >
+                            <Volume2 size={15} />
+                          </button>
+                        )}
+                        <button
+                          className="btn btn-sm btn-icon"
+                          title="Editar palavra"
+                          onClick={() => setCardModal({ open: true, editing: card })}
+                        >
+                          <Edit3 size={15} />
+                        </button>
+                        <button
+                          className="btn btn-sm btn-icon"
+                          title="Zerar progresso"
+                          onClick={() => handleResetCard(card.id)}
+                        >
+                          <RotateCcw size={15} />
+                        </button>
+                        <button
+                          className="btn btn-sm btn-icon btn-danger"
+                          title="Excluir palavra"
+                          onClick={() => handleDeleteCard(card.id)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </>
@@ -696,11 +715,11 @@ export function App() {
         <nav className="mobile-bottom-nav" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }} aria-label="Navegação mobile">
           <button
             type="button"
-            className={`mobile-nav-btn ${isDecksSection ? 'active' : ''}`}
+            className={`mobile-nav-btn ${isWordsSection ? 'active' : ''}`}
             onClick={() => setScreen({ name: 'home' })}
           >
             <BookOpen size={18} />
-            Baralhos
+            Palavras
           </button>
           <button
             type="button"
@@ -737,39 +756,22 @@ export function App() {
         </nav>
       </div>
 
-      {deckModal.open && (
-        <DeckModal
-          initial={deckModal.editing}
-          onClose={() => setDeckModal({ open: false, editing: null })}
-          onSave={handleSaveDeck}
-          onDelete={
-            deckModal.editing
-              ? () => {
-                  const id = deckModal.editing!.id;
-                  handleDeleteDeck(id);
-                  setDeckModal({ open: false, editing: null });
-                }
-              : undefined
-          }
-        />
-      )}
-
       {cardModal.open && (
         <CardModal
-          decks={data.decks}
+          decks={effectiveDecks}
           cards={data.cards}
-          defaultDeckId={cardModal.deckId}
+          defaultDeckId={primaryDeck.id}
           initial={cardModal.editing}
           geminiApiKey={data.settings.geminiApiKey ?? ''}
-          onClose={() => setCardModal({ open: false, editing: null, deckId: cardModal.deckId })}
+          onClose={() => setCardModal({ open: false, editing: null })}
           onSave={handleSaveCard}
         />
       )}
 
-      {bulkImportDeckId && (
+      {bulkImportOpen && (
         <BulkImportModal
-          deckName={data.decks.find((d) => d.id === bulkImportDeckId)?.name ?? 'Baralho'}
-          onClose={() => setBulkImportDeckId(null)}
+          deckName="Minhas Palavras"
+          onClose={() => setBulkImportOpen(false)}
           onImport={handleBulkImport}
         />
       )}
