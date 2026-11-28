@@ -665,6 +665,7 @@ function LingoClipPlayer({ song, onBack, onOpenSync, onUpdateBestScore, onSaveWo
         ) {
           autoPausedForIdRef.current = activeBlankEntry.token.id;
           player.pauseVideo();
+          player.seekTo(Math.max(0, t - 6), true);
           setIsPausedWaiting(true);
         }
       }
