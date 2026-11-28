@@ -1,0 +1,92 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (must match Firebase Auth request.auth.uid)
+// Fields:
+//   - version: number (required, >= 1 && <= 1000) - schema version of the sync payload
+//   - decks: list (required, max 500 items) - array of user's Anki Deck objects
+//   - cards: list (required, max 10000 items) - array of user's Anki Card objects
+//   - stats: map (required, max 20 keys) - user's StudyStats map
+//   - settings: map (required, max 20 keys) - user's AppSettings map
+//   - updatedAt: number (required, >= 0) - client sync timestamp in epoch milliseconds
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document at {userId}
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that all required fields are present on the incoming document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that a field is a list within the allowed size limit
+    function isValidList(listData, maxSize) {
+      return listData is list && listData.size() <= maxSize;
+    }
+
+    // Validate that a field is a map within the allowed key count limit
+    function isValidBoundedMap(mapData, maxKeys) {
+      return mapData is map && mapData.size() <= maxKeys;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in both create and update)
+    // ===============================================================
+
+    function isValidUserSyncDoc(data) {
+      let allowedFields = ['version', 'decks', 'cards', 'stats', 'settings', 'updatedAt'];
+      return hasRequiredFields(allowedFields) &&
+             hasOnlyAllowedFields(allowedFields) &&
+             data.version is number && data.version >= 1 && data.version <= 1000 &&
+             isValidList(data.decks, 500) &&
+             isValidList(data.cards, 10000) &&
+             isValidBoundedMap(data.stats, 20) &&
+             isValidBoundedMap(data.settings, 20) &&
+             data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Per-user Anki sync document: owner-only get/create/update/delete, no list
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserSyncDoc(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserSyncDoc(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
