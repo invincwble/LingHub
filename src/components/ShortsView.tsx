@@ -7,15 +7,24 @@ import {
   Plus,
   RefreshCw,
   Settings,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { loadShorts, saveShorts } from '../storage/storage';
 import type { Deck, ShortVideoItem } from '../types/anki';
 import { extractYouTubeId, fetchYouTubeMeta } from '../utils/lyrics';
-import { fetchYouTubeShortsFeed } from '../utils/youtubeShorts';
+import {
+  buildForYouQuery,
+  clearShortsAlgoState,
+  fetchYouTubeShortsFeed,
+  loadShortsAlgoState,
+  recordShortWatchSignal,
+  type ShortsAlgoState,
+} from '../utils/youtubeShorts';
 
 const TOPIC_QUERIES = [
+  { id: 'foryou', label: 'Para Você (Algoritmo)', query: '' },
   { id: 'learn', label: 'Inglês Geral', query: 'learn english shorts' },
   { id: 'pronunciation', label: 'Pronúncia', query: 'english pronunciation shorts' },
   { id: 'phrasal', label: 'Phrasal Verbs', query: 'english phrasal verbs shorts' },
@@ -32,9 +41,11 @@ interface ShortsViewProps {
 
 export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToDeck }: ShortsViewProps) {
   const [topicId, setTopicId] = useState<(typeof TOPIC_QUERIES)[number]['id']>(
-    youtubeApiKey.trim() ? 'learn' : 'saved',
+    youtubeApiKey.trim() ? 'foryou' : 'saved',
   );
   const [savedShorts, setSavedShorts] = useState<ShortVideoItem[]>(() => loadShorts());
+  const [algoState, setAlgoState] = useState<ShortsAlgoState>(() => loadShortsAlgoState());
+  const [algoReason, setAlgoReason] = useState('Explorando Shorts em inglês');
   const [feedItems, setFeedItems] = useState<ShortVideoItem[]>([]);
   const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -52,6 +63,9 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
 
   const wheelLockRef = useRef(0);
   const touchStartYRef = useRef<number | null>(null);
+  const watchStartRef = useRef<number>(Date.now());
+  const algoStateRef = useRef(algoState);
+  algoStateRef.current = algoState;
 
   useEffect(() => {
     saveShorts(savedShorts);
@@ -59,16 +73,36 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
 
   const activeTopic = TOPIC_QUERIES.find((t) => t.id === topicId) ?? TOPIC_QUERIES[0];
   const isSavedTab = topicId === 'saved';
+  const isForYouTab = topicId === 'foryou';
   const items = isSavedTab ? savedShorts : feedItems;
 
   const loadFeedPage = useCallback(
-    async (query: string, pageToken?: string | null, append = false) => {
-      if (!youtubeApiKey.trim() || !query) return;
+    async (queryOverride?: string, pageToken?: string | null, append = false) => {
+      if (!youtubeApiKey.trim()) return;
+      let queryToRun = queryOverride ?? activeTopic.query;
+      if (isForYouTab && !queryOverride) {
+        const built = buildForYouQuery(algoStateRef.current);
+        queryToRun = built.query;
+        setAlgoReason(built.reason);
+      }
+      if (!queryToRun) return;
+
       setLoading(true);
       setError('');
       try {
-        const res = await fetchYouTubeShortsFeed(youtubeApiKey, query, pageToken);
-        setFeedItems((prev) => (append ? [...prev, ...res.items] : res.items));
+        const res = await fetchYouTubeShortsFeed(
+          youtubeApiKey,
+          queryToRun,
+          pageToken,
+          isForYouTab ? 'US' : undefined,
+        );
+        const seenSet = new Set(algoStateRef.current.seenIds);
+        const filtered = isForYouTab
+          ? res.items.filter((it) => !seenSet.has(it.youtubeId))
+          : res.items;
+        const finalItems = filtered.length > 0 ? filtered : res.items;
+
+        setFeedItems((prev) => (append ? [...prev, ...finalItems] : finalItems));
         setNextPageToken(res.nextPageToken);
         if (!append) setActiveIndex(0);
       } catch (err) {
@@ -77,35 +111,53 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
         setLoading(false);
       }
     },
-    [youtubeApiKey],
+    [youtubeApiKey, activeTopic.query, isForYouTab],
   );
 
   useEffect(() => {
     if (!isSavedTab && youtubeApiKey.trim()) {
-      loadFeedPage(activeTopic.query, null, false);
+      loadFeedPage(undefined, null, false);
     }
-  }, [isSavedTab, activeTopic.query, youtubeApiKey, loadFeedPage]);
+  }, [isSavedTab, topicId, youtubeApiKey, loadFeedPage]);
 
   // Auto-fetch next page when approaching the bottom for infinite scroll
   useEffect(() => {
-    if (!isSavedTab && nextPageToken && !loading && items.length > 0 && activeIndex >= items.length - 3) {
-      loadFeedPage(activeTopic.query, nextPageToken, true);
+    if (!isSavedTab && !loading && items.length > 0 && activeIndex >= items.length - 3) {
+      if (isForYouTab) {
+        // Re-query algorithm with newly learned watch signals for endless personalized feed
+        loadFeedPage(undefined, nextPageToken, true);
+      } else if (nextPageToken) {
+        loadFeedPage(activeTopic.query, nextPageToken, true);
+      }
     }
-  }, [isSavedTab, nextPageToken, loading, items.length, activeIndex, activeTopic.query, loadFeedPage]);
+  }, [isSavedTab, isForYouTab, nextPageToken, loading, items.length, activeIndex, activeTopic.query, loadFeedPage]);
+
+  const recordCurrentWatch = useCallback(
+    (liked = false) => {
+      const current = items[activeIndex];
+      if (!current) return;
+      const elapsed = Date.now() - watchStartRef.current;
+      setAlgoState((prev) => recordShortWatchSignal(prev, current, elapsed, liked));
+    },
+    [items, activeIndex],
+  );
 
   const goNext = useCallback(() => {
     if (items.length === 0) return;
+    recordCurrentWatch(false);
+    watchStartRef.current = Date.now();
     setActiveIndex((prev) => {
       if (prev + 1 < items.length) return prev + 1;
-      // Infinite loop when at the end of saved items or when no next page
       return isSavedTab || !nextPageToken ? 0 : prev;
     });
-  }, [items.length, isSavedTab, nextPageToken]);
+  }, [items.length, isSavedTab, nextPageToken, recordCurrentWatch]);
 
   const goPrev = useCallback(() => {
     if (items.length === 0) return;
+    recordCurrentWatch(false);
+    watchStartRef.current = Date.now();
     setActiveIndex((prev) => (prev > 0 ? prev - 1 : items.length - 1));
-  }, [items.length]);
+  }, [items.length, recordCurrentWatch]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -131,6 +183,7 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
     if (isCurrentSaved) {
       setSavedShorts((prev) => prev.filter((s) => s.youtubeId !== currentShort.youtubeId));
     } else {
+      recordCurrentWatch(true);
       setSavedShorts((prev) => [{ ...currentShort, id: `saved-${Date.now()}` }, ...prev]);
     }
   };
@@ -224,7 +277,7 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
       ) : error ? (
         <div className="deck-card" style={{ textAlign: 'center', padding: '2rem', alignItems: 'center' }}>
           <p className="deck-desc" style={{ color: 'var(--warning)' }}>{error}</p>
-          <button className="btn btn-sm" onClick={() => loadFeedPage(activeTopic.query, null, false)}>
+          <button className="btn btn-sm" onClick={() => loadFeedPage(isForYouTab ? undefined : activeTopic.query, null, false)}>
             <RefreshCw size={14} /> Tentar Novamente
           </button>
         </div>
@@ -281,6 +334,26 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
           </div>
 
           <div className="shorts-side-panel">
+            {isForYouTab && (
+              <div className="shorts-meta-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Sparkles size={14} color="var(--warning)" /> {algoReason}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    const reset = clearShortsAlgoState();
+                    setAlgoState(reset);
+                    algoStateRef.current = reset;
+                    loadFeedPage(undefined, null, false);
+                  }}
+                  title="Reiniciar preferências do algoritmo"
+                >
+                  <RefreshCw size={13} />
+                </button>
+              </div>
+            )}
             <div className="shorts-meta-card">
               <div className="stat-label">
                 Short {activeIndex + 1} de {items.length}
