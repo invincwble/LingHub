@@ -25,6 +25,7 @@ import {
 
 const TOPIC_QUERIES = [
   { id: 'foryou', label: 'Para Você (Algoritmo)', query: '' },
+  { id: 'movies', label: 'Filmes / Séries', query: 'movie tv series scenes english shorts' },
   { id: 'learn', label: 'Inglês Geral', query: 'learn english shorts' },
   { id: 'pronunciation', label: 'Pronúncia', query: 'english pronunciation shorts' },
   { id: 'phrasal', label: 'Phrasal Verbs', query: 'english phrasal verbs shorts' },
@@ -90,20 +91,32 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
       setLoading(true);
       setError('');
       try {
-        const res = await fetchYouTubeShortsFeed(
-          youtubeApiKey,
-          queryToRun,
-          pageToken,
-          isForYouTab ? 'US' : undefined,
-        );
         const seenSet = new Set(algoStateRef.current.seenIds);
-        const filtered = isForYouTab
-          ? res.items.filter((it) => !seenSet.has(it.youtubeId))
-          : res.items;
-        const finalItems = filtered.length > 0 ? filtered : res.items;
+        let cursorToken = pageToken ?? null;
+        let unseenItems: ShortVideoItem[] = [];
 
-        setFeedItems((prev) => (append ? [...prev, ...finalItems] : finalItems));
-        setNextPageToken(res.nextPageToken);
+        // Fetch up to 3 pages if earlier pages only contain already-seen Shorts
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const res = await fetchYouTubeShortsFeed(
+            youtubeApiKey,
+            queryToRun,
+            cursorToken,
+            isForYouTab || topicId === 'movies' ? 'US' : undefined,
+          );
+          cursorToken = res.nextPageToken;
+          const fresh = res.items.filter((it) => !seenSet.has(it.youtubeId));
+          unseenItems = [...unseenItems, ...fresh];
+          if (unseenItems.length >= 5 || !cursorToken) {
+            break;
+          }
+        }
+
+        setFeedItems((prev) => {
+          const existingIds = new Set(prev.map((p) => p.youtubeId));
+          const deduped = unseenItems.filter((it) => !existingIds.has(it.youtubeId));
+          return append ? [...prev, ...deduped] : deduped;
+        });
+        setNextPageToken(cursorToken);
         if (!append) setActiveIndex(0);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Erro ao carregar Shorts.');
@@ -111,7 +124,7 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
         setLoading(false);
       }
     },
-    [youtubeApiKey, activeTopic.query, isForYouTab],
+    [youtubeApiKey, activeTopic.query, isForYouTab, topicId],
   );
 
   useEffect(() => {
@@ -177,6 +190,15 @@ export function ShortsView({ youtubeApiKey, decks, onOpenSettings, onSaveWordToD
 
   const currentShort = items[activeIndex] ?? null;
   const isCurrentSaved = currentShort ? savedShorts.some((s) => s.youtubeId === currentShort.youtubeId) : false;
+
+  // Mark every displayed Short as seen immediately so leaving and returning never repeats it
+  useEffect(() => {
+    if (!currentShort || isSavedTab) return;
+    setAlgoState((prev) => {
+      if (prev.seenIds.includes(currentShort.youtubeId)) return prev;
+      return recordShortWatchSignal(prev, currentShort, 0, false);
+    });
+  }, [currentShort, isSavedTab]);
 
   const handleToggleSaveCurrent = () => {
     if (!currentShort) return;
