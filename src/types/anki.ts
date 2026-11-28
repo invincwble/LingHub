@@ -53,6 +53,15 @@ export interface AppSettings {
   theme: 'dark' | 'light';
   studyMode: StudyMode;
   geminiApiKey?: string;
+  youtubeApiKey?: string;
+}
+
+export interface ShortVideoItem {
+  id: string;
+  youtubeId: string;
+  title: string;
+  channel: string;
+  createdAt: number;
 }
 
 export interface SongItem {

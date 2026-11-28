@@ -27,6 +27,7 @@ function normalizeCloudData(raw: Partial<CloudUserDoc>): AppData {
       theme: raw.settings?.theme ?? 'dark',
       studyMode: raw.settings?.studyMode ?? 'classic',
       geminiApiKey: raw.settings?.geminiApiKey ?? '',
+      youtubeApiKey: raw.settings?.youtubeApiKey ?? '',
     },
   };
 }

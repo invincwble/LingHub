@@ -1,7 +1,27 @@
 import { createNewCard } from '../engine/srs';
-import type { AppData, Card, GameRecords, StudyStats } from '../types/anki';
+import type { AppData, Card, GameRecords, ShortVideoItem, StudyStats } from '../types/anki';
 
 const STORAGE_KEY = 'linghub_anki_data_v2';
+const SHORTS_STORAGE_KEY = 'linghub_shorts_v1';
+
+export function loadShorts(): ShortVideoItem[] {
+  try {
+    const raw = localStorage.getItem(SHORTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as ShortVideoItem[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveShorts(shorts: ShortVideoItem[]): void {
+  try {
+    localStorage.setItem(SHORTS_STORAGE_KEY, JSON.stringify(shorts));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function createInitialGameRecords(): GameRecords {
   return {
@@ -96,6 +116,7 @@ export function loadAppData(): AppData {
         theme: parsed.settings?.theme ?? 'dark',
         studyMode: parsed.settings?.studyMode ?? 'classic',
         geminiApiKey: parsed.settings?.geminiApiKey ?? '',
+        youtubeApiKey: parsed.settings?.youtubeApiKey ?? '',
       },
     };
   } catch {

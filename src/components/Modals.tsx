@@ -464,6 +464,17 @@ export function SettingsBackupModal({
         </label>
 
         <div className="form-field">
+          <label>Chave API do YouTube (opcional — para feed infinito de Shorts)</label>
+          <input
+            className="input"
+            type="password"
+            placeholder="Cole sua chave da YouTube Data API v3"
+            value={settings.youtubeApiKey ?? ''}
+            onChange={(e) => onUpdateSettings({ ...settings, youtubeApiKey: e.target.value })}
+          />
+        </div>
+
+        <div className="form-field">
           <label>Chave API do Gemini (para tradução e fonética por IA)</label>
           <input
             className="input"
