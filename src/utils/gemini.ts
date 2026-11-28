@@ -3,7 +3,7 @@ export interface GeminiCardSuggestion {
   phonetic: string;
 }
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest'] as const;
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'] as const;
 
 /**
  * Calls Google Gemini API (user-provided API key) to get translation and IPA phonetic transcription.
@@ -31,7 +31,7 @@ export async function translateWithGemini(
 
   for (const model of GEMINI_MODELS) {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 60000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 20000);
 
     try {
       response = await fetch(
@@ -44,7 +44,10 @@ export async function translateWithGemini(
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               responseMimeType: 'application/json',
-              ...(model === 'gemini-3.8-flash' ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+              maxOutputTokens: 140,
+              thinkingConfig: {
+                thinkingLevel: model === 'gemini-3.8-flash' ? 'low' : 'minimal',
+              },
             },
           }),
         },
