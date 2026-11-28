@@ -10,9 +10,10 @@ interface DeckModalProps {
   initial?: Deck | null;
   onClose: () => void;
   onSave: (values: { name: string; description: string; language: string; newCardsPerDay: number }) => void;
+  onDelete?: () => void;
 }
 
-export function DeckModal({ initial, onClose, onSave }: DeckModalProps) {
+export function DeckModal({ initial, onClose, onSave, onDelete }: DeckModalProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [language, setLanguage] = useState(initial?.language ?? 'en-US');
@@ -86,13 +87,20 @@ export function DeckModal({ initial, onClose, onSave }: DeckModalProps) {
           />
         </div>
 
-        <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn btn-primary">
-            Salvar Baralho
-          </button>
+        <div className="modal-footer" style={{ justifyContent: onDelete ? 'space-between' : 'flex-end' }}>
+          {onDelete && (
+            <button type="button" className="btn btn-danger" onClick={onDelete}>
+              Excluir Baralho
+            </button>
+          )}
+          <div style={{ display: 'flex', gap: '0.6rem' }}>
+            <button type="button" className="btn" onClick={onClose}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Salvar Baralho
+            </button>
+          </div>
         </div>
       </form>
     </div>

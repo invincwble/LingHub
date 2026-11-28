@@ -16,7 +16,6 @@ import {
   Plus,
   Settings,
   Sun,
-  Trash2,
   Trophy,
   User as UserIcon,
 } from 'lucide-react';
@@ -655,13 +654,6 @@ export function App() {
                               >
                                 <Edit3 size={14} />
                               </button>
-                              <button
-                                className="btn btn-sm btn-icon btn-danger"
-                                title="Excluir baralho"
-                                onClick={() => handleDeleteDeck(deck.id)}
-                              >
-                                <Trash2 size={14} />
-                              </button>
                             </div>
                           </div>
                           <p className="deck-desc">{deck.description || 'Sem descrição.'}</p>
@@ -750,6 +742,15 @@ export function App() {
           initial={deckModal.editing}
           onClose={() => setDeckModal({ open: false, editing: null })}
           onSave={handleSaveDeck}
+          onDelete={
+            deckModal.editing
+              ? () => {
+                  const id = deckModal.editing!.id;
+                  handleDeleteDeck(id);
+                  setDeckModal({ open: false, editing: null });
+                }
+              : undefined
+          }
         />
       )}
 
