@@ -55,10 +55,30 @@ export interface AppSettings {
   geminiApiKey?: string;
 }
 
+export interface SongItem {
+  id: string;
+  youtubeId: string;
+  title: string;
+  artist: string;
+  language: string;
+  lyrics: string; // LRC timestamped or plain lyrics
+  bestScore?: number;
+  createdAt: number;
+}
+
+export interface GameRecords {
+  bestRpgFloor: number;
+  bestRainScore: number;
+  bestBlitzScore: number;
+  bestBlitzStreak: number;
+}
+
 export interface AppData {
   version: number;
   decks: Deck[];
   cards: Card[];
+  songs: SongItem[];
+  gameRecords: GameRecords;
   stats: StudyStats;
   settings: AppSettings;
 }

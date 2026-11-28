@@ -6,9 +6,11 @@ import {
   Edit3,
   Flame,
   FolderOpen,
+  Gamepad2,
   Layers,
   LogOut,
   Moon,
+  Music,
   Play,
   Plus,
   Settings,
@@ -19,7 +21,9 @@ import {
 } from 'lucide-react';
 import { AuthModal } from './components/AuthModal';
 import { DeckDetailView } from './components/DeckDetailView';
+import { GamesHubView } from './components/GamesHubView';
 import { BulkImportModal, CardModal, DeckModal, SettingsBackupModal } from './components/Modals';
+import { MusicView } from './components/MusicView';
 import { StudyView } from './components/StudyView';
 import { createNewCard, getDeckDueCounts, getStudyQueue, scheduleCard } from './engine/srs';
 import { auth } from './firebase/config';
@@ -31,12 +35,14 @@ import {
   recordReviewInStats,
   saveAppData,
 } from './storage/storage';
-import type { AppData, Card, Deck, ReviewRating } from './types/anki';
+import type { AppData, Card, Deck, ReviewRating, SongItem } from './types/anki';
 
 type Screen =
   | { name: 'home' }
   | { name: 'deck'; deckId: string }
-  | { name: 'study'; deckId: string };
+  | { name: 'study'; deckId: string }
+  | { name: 'music' }
+  | { name: 'games' };
 
 export function App() {
   const [data, setData] = useState<AppData>(() => loadAppData());
@@ -120,7 +126,7 @@ export function App() {
   );
 
   const activeDeck = useMemo(() => {
-    if (screen.name === 'home') return null;
+    if (screen.name !== 'deck' && screen.name !== 'study') return null;
     return data.decks.find((d) => d.id === screen.deckId) ?? null;
   }, [screen, data.decks]);
 
@@ -179,7 +185,7 @@ export function App() {
       decks: prev.decks.filter((d) => d.id !== deckId),
       cards: prev.cards.filter((c) => c.deckId !== deckId),
     }));
-    if (screen.name !== 'home' && screen.deckId === deckId) {
+    if ((screen.name === 'deck' || screen.name === 'study') && screen.deckId === deckId) {
       setScreen({ name: 'home' });
     }
   };
@@ -275,10 +281,73 @@ export function App() {
     }));
   };
 
+  const handleAddSong = (values: Omit<SongItem, 'id' | 'createdAt'>) => {
+    const newSong: SongItem = {
+      ...values,
+      id: `song-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: Date.now(),
+    };
+    setData((prev) => ({
+      ...prev,
+      songs: [newSong, ...prev.songs],
+    }));
+  };
+
+  const handleUpdateSong = (songId: string, values: Omit<SongItem, 'id' | 'createdAt'>) => {
+    setData((prev) => ({
+      ...prev,
+      songs: prev.songs.map((s) => (s.id === songId ? { ...s, ...values } : s)),
+    }));
+  };
+
+  const handleDeleteSong = (songId: string) => {
+    setData((prev) => ({
+      ...prev,
+      songs: prev.songs.filter((s) => s.id !== songId),
+    }));
+  };
+
+  const handleUpdateSongScore = (songId: string, score: number) => {
+    setData((prev) => ({
+      ...prev,
+      songs: prev.songs.map((s) =>
+        s.id === songId ? { ...s, bestScore: Math.max(s.bestScore ?? 0, score) } : s,
+      ),
+    }));
+  };
+
+  const handleSaveSongWordToDeck = (deckId: string, word: string) => {
+    const clean = word.trim();
+    if (!clean) return;
+    const newCard = createNewCard({
+      id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      deckId,
+      front: clean,
+      back: '(Adicione a tradução)',
+      tags: ['music'],
+    });
+    setData((prev) => ({
+      ...prev,
+      cards: [newCard, ...prev.cards],
+    }));
+  };
+
+  const isDecksSection = screen.name === 'home' || screen.name === 'deck' || screen.name === 'study';
+
+  const toggleTheme = () =>
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
+      },
+    }));
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-inner">
+    <div className="app-layout">
+      {/* Desktop Minimalist Sidebar */}
+      <aside className="sidebar" aria-label="Navegação principal">
+        <div className="sidebar-top">
           <div className="brand" onClick={() => setScreen({ name: 'home' })}>
             <div className="brand-badge">
               <BookOpen size={18} />
@@ -286,41 +355,127 @@ export function App() {
             <span>LingHub</span>
           </div>
 
-          <div className="topbar-actions">
+          <nav className="sidebar-nav">
             <button
-              className="btn btn-sm topbar-desktop-only"
-              onClick={() =>
-                setCardModal({
-                  open: true,
-                  editing: null,
-                  deckId: activeDeck?.id ?? data.decks[0]?.id ?? '',
-                })
-              }
-              disabled={data.decks.length === 0}
+              type="button"
+              className={`sidebar-link ${isDecksSection ? 'active' : ''}`}
+              onClick={() => setScreen({ name: 'home' })}
             >
-              <Plus size={15} /> Card
+              <BookOpen size={17} />
+              <span>Baralhos</span>
+            </button>
+
+            <button
+              type="button"
+              className={`sidebar-link ${screen.name === 'music' ? 'active' : ''}`}
+              onClick={() => setScreen({ name: 'music' })}
+            >
+              <Music size={17} />
+              <span>Music</span>
+            </button>
+
+            <button
+              type="button"
+              className={`sidebar-link ${screen.name === 'games' ? 'active' : ''}`}
+              onClick={() => setScreen({ name: 'games' })}
+            >
+              <Gamepad2 size={17} />
+              <span>Jogos</span>
+            </button>
+          </nav>
+        </div>
+
+        <div className="sidebar-bottom">
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ width: '100%' }}
+            disabled={data.decks.length === 0}
+            onClick={() =>
+              setCardModal({
+                open: true,
+                editing: null,
+                deckId: activeDeck?.id ?? data.decks[0]?.id ?? '',
+              })
+            }
+          >
+            <Plus size={15} /> Novo Card
+          </button>
+
+          <div className="sidebar-tools-row">
+            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={toggleTheme} title="Alternar tema">
+              {data.settings.theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              {data.settings.theme === 'dark' ? 'Claro' : 'Escuro'}
             </button>
             <button
+              type="button"
               className="btn btn-sm btn-icon"
-              title="Alternar tema"
-              onClick={() =>
-                setData((prev) => ({
-                  ...prev,
-                  settings: {
-                    ...prev.settings,
-                    theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
-                  },
-                }))
-              }
+              title="Configurações e Backup"
+              onClick={() => setSettingsOpen(true)}
             >
-              {data.settings.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              <Settings size={15} />
             </button>
-            <button className="btn btn-sm btn-icon topbar-desktop-only" title="Configurações e Backup" onClick={() => setSettingsOpen(true)}>
-              <Settings size={16} />
+          </div>
+
+          {user ? (
+            <div className="sidebar-account">
+              <div className="sidebar-account-info" title={user.email ?? undefined}>
+                <Cloud
+                  size={14}
+                  color={
+                    syncStatus === 'synced'
+                      ? 'var(--accent-review)'
+                      : syncStatus === 'error'
+                        ? 'var(--danger)'
+                        : 'var(--text-muted)'
+                  }
+                />
+                <span className="sidebar-account-name">{user.displayName || user.email}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-icon"
+                title="Sair da conta"
+                onClick={() => signOut(auth)}
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ width: '100%' }}
+              onClick={() => setAuthModalOpen(true)}
+            >
+              <UserIcon size={15} /> Criar Conta
             </button>
-            {user ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span className="pill" title={user.email ?? undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="app-shell">
+        <header className="topbar mobile-only-topbar">
+          <div className="topbar-inner">
+            <div className="brand" onClick={() => setScreen({ name: 'home' })}>
+              <div className="brand-badge">
+                <BookOpen size={18} />
+              </div>
+              <span>LingHub</span>
+            </div>
+
+            <div className="topbar-actions">
+              <button className="btn btn-sm btn-icon" title="Alternar tema" onClick={toggleTheme}>
+                {data.settings.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
+              {user ? (
+                <button
+                  className="btn btn-sm"
+                  title="Sair da conta"
+                  onClick={() => signOut(auth)}
+                  style={{ gap: '0.35rem' }}
+                >
                   <Cloud
                     size={13}
                     color={
@@ -331,164 +486,215 @@ export function App() {
                           : 'var(--text-muted)'
                     }
                   />
-                  {user.displayName || user.email}
-                </span>
-                <button
-                  className="btn btn-sm btn-icon"
-                  title="Sair da conta"
-                  onClick={() => signOut(auth)}
-                >
-                  <LogOut size={15} />
+                  <LogOut size={14} />
                 </button>
-              </div>
-            ) : (
-              <button className="btn btn-primary btn-sm" onClick={() => setAuthModalOpen(true)}>
-                <UserIcon size={15} /> Criar Conta
-              </button>
-            )}
+              ) : (
+                <button className="btn btn-primary btn-sm" onClick={() => setAuthModalOpen(true)}>
+                  <UserIcon size={15} /> Conta
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="container">
-        {screen.name === 'study' && activeDeck ? (
-          <StudyView
-            deck={activeDeck}
-            deckCards={data.cards.filter((c) => c.deckId === activeDeck.id)}
-            queue={studyQueue}
-            settings={data.settings}
-            onRateCard={handleRateCard}
-            onEditCard={(card) => setCardModal({ open: true, editing: card, deckId: card.deckId })}
-            onChangeStudyMode={(studyMode) =>
-              setData((prev) => ({
-                ...prev,
-                settings: { ...prev.settings, studyMode },
-              }))
-            }
-            onBack={() => setScreen({ name: 'home' })}
-          />
-        ) : screen.name === 'deck' && activeDeck ? (
-          <DeckDetailView
-            deck={activeDeck}
-            cards={data.cards.filter((c) => c.deckId === activeDeck.id)}
-            onBack={() => setScreen({ name: 'home' })}
-            onStartStudy={() => setScreen({ name: 'study', deckId: activeDeck.id })}
-            onAddCard={() => setCardModal({ open: true, editing: null, deckId: activeDeck.id })}
-            onBulkImport={() => setBulkImportDeckId(activeDeck.id)}
-            onEditCard={(card) => setCardModal({ open: true, editing: card, deckId: card.deckId })}
-            onDeleteCard={handleDeleteCard}
-            onResetCard={handleResetCard}
-          />
-        ) : (
-          <>
-            <div className="stats-strip">
-              <div className="stat-box">
-                <Flame size={24} color="var(--accent-learn)" />
-                <div>
-                  <div className="stat-value">{data.stats.streak}</div>
-                  <div className="stat-label">Dias seguidos</div>
+        <main className="container">
+          {screen.name === 'music' ? (
+            <MusicView
+              songs={data.songs}
+              decks={data.decks}
+              onAddSong={handleAddSong}
+              onUpdateSong={handleUpdateSong}
+              onDeleteSong={handleDeleteSong}
+              onUpdateBestScore={handleUpdateSongScore}
+              onSaveWordToDeck={handleSaveSongWordToDeck}
+            />
+          ) : screen.name === 'games' ? (
+            <GamesHubView
+              decks={data.decks}
+              cards={data.cards}
+              records={data.gameRecords}
+              onUpdateRecords={(updater) =>
+                setData((prev) => ({
+                  ...prev,
+                  gameRecords: updater(prev.gameRecords),
+                }))
+              }
+            />
+          ) : screen.name === 'study' && activeDeck ? (
+            <StudyView
+              deck={activeDeck}
+              deckCards={data.cards.filter((c) => c.deckId === activeDeck.id)}
+              queue={studyQueue}
+              settings={data.settings}
+              onRateCard={handleRateCard}
+              onEditCard={(card) => setCardModal({ open: true, editing: card, deckId: card.deckId })}
+              onChangeStudyMode={(studyMode) =>
+                setData((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, studyMode },
+                }))
+              }
+              onBack={() => setScreen({ name: 'home' })}
+            />
+          ) : screen.name === 'deck' && activeDeck ? (
+            <DeckDetailView
+              deck={activeDeck}
+              cards={data.cards.filter((c) => c.deckId === activeDeck.id)}
+              onBack={() => setScreen({ name: 'home' })}
+              onStartStudy={() => setScreen({ name: 'study', deckId: activeDeck.id })}
+              onAddCard={() => setCardModal({ open: true, editing: null, deckId: activeDeck.id })}
+              onBulkImport={() => setBulkImportDeckId(activeDeck.id)}
+              onEditCard={(card) => setCardModal({ open: true, editing: card, deckId: card.deckId })}
+              onDeleteCard={handleDeleteCard}
+              onResetCard={handleResetCard}
+            />
+          ) : (
+            <>
+              <div className="stats-strip">
+                <div className="stat-box">
+                  <Flame size={24} color="var(--accent-learn)" />
+                  <div>
+                    <div className="stat-value">{data.stats.streak}</div>
+                    <div className="stat-label">Dias seguidos</div>
+                  </div>
+                </div>
+                <div className="stat-box">
+                  <Trophy size={24} color="var(--accent-review)" />
+                  <div>
+                    <div className="stat-value">{data.stats.todayReviewed}</div>
+                    <div className="stat-label">Revisados hoje</div>
+                  </div>
+                </div>
+                <div className="stat-box">
+                  <Layers size={24} color="var(--accent-new)" />
+                  <div>
+                    <div className="stat-value">{totalDueAll}</div>
+                    <div className="stat-label">Pendentes agora</div>
+                  </div>
+                </div>
+                <div className="stat-box">
+                  <BookOpen size={24} color="var(--primary)" />
+                  <div>
+                    <div className="stat-value">{data.cards.length}</div>
+                    <div className="stat-label">Total de cards</div>
+                  </div>
                 </div>
               </div>
-              <div className="stat-box">
-                <Trophy size={24} color="var(--accent-review)" />
-                <div>
-                  <div className="stat-value">{data.stats.todayReviewed}</div>
-                  <div className="stat-label">Revisados hoje</div>
-                </div>
-              </div>
-              <div className="stat-box">
-                <Layers size={24} color="var(--accent-new)" />
-                <div>
-                  <div className="stat-value">{totalDueAll}</div>
-                  <div className="stat-label">Pendentes agora</div>
-                </div>
-              </div>
-              <div className="stat-box">
-                <BookOpen size={24} color="var(--primary)" />
-                <div>
-                  <div className="stat-value">{data.cards.length}</div>
-                  <div className="stat-label">Total de cards</div>
-                </div>
-              </div>
-            </div>
 
-            <div className="section-header">
-              <h2 className="section-title">Seus Baralhos</h2>
-              <button className="btn btn-primary btn-sm" onClick={() => setDeckModal({ open: true, editing: null })}>
-                <Plus size={16} /> Novo Baralho
-              </button>
-            </div>
-
-            {data.decks.length === 0 ? (
-              <div className="deck-card" style={{ textAlign: 'center', padding: '2.5rem 1.25rem', alignItems: 'center' }}>
-                <p className="deck-desc" style={{ maxWidth: 420 }}>
-                  Você ainda não tem baralhos. Crie seu primeiro baralho de inglês ou de outro idioma para começar!
-                </p>
-                <button className="btn btn-primary" onClick={() => setDeckModal({ open: true, editing: null })}>
-                  <Plus size={16} /> Criar Primeiro Baralho
+              <div className="section-header">
+                <h2 className="section-title">Seus Baralhos</h2>
+                <button className="btn btn-primary btn-sm" onClick={() => setDeckModal({ open: true, editing: null })}>
+                  <Plus size={16} /> Novo Baralho
                 </button>
               </div>
-            ) : (
-              <div className="decks-grid">
-                {data.decks.map((deck) => {
-                  const counts = getDeckDueCounts(data.cards, deck.id);
-                  return (
-                    <div key={deck.id} className="deck-card">
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                          <h3 className="deck-title">{deck.name}</h3>
-                          <div style={{ display: 'flex', gap: '0.25rem' }}>
-                            <button
-                              className="btn btn-sm btn-icon"
-                              title="Editar baralho"
-                              onClick={() => setDeckModal({ open: true, editing: deck })}
-                            >
-                              <Edit3 size={14} />
-                            </button>
-                            <button
-                              className="btn btn-sm btn-icon btn-danger"
-                              title="Excluir baralho"
-                              onClick={() => handleDeleteDeck(deck.id)}
-                            >
-                              <Trash2 size={14} />
-                            </button>
+
+              {data.decks.length === 0 ? (
+                <div className="deck-card" style={{ textAlign: 'center', padding: '2.5rem 1.25rem', alignItems: 'center' }}>
+                  <p className="deck-desc" style={{ maxWidth: 420 }}>
+                    Você ainda não tem baralhos. Crie seu primeiro baralho de inglês ou de outro idioma para começar!
+                  </p>
+                  <button className="btn btn-primary" onClick={() => setDeckModal({ open: true, editing: null })}>
+                    <Plus size={16} /> Criar Primeiro Baralho
+                  </button>
+                </div>
+              ) : (
+                <div className="decks-grid">
+                  {data.decks.map((deck) => {
+                    const counts = getDeckDueCounts(data.cards, deck.id);
+                    return (
+                      <div key={deck.id} className="deck-card">
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                            <h3 className="deck-title">{deck.name}</h3>
+                            <div style={{ display: 'flex', gap: '0.25rem' }}>
+                              <button
+                                className="btn btn-sm btn-icon"
+                                title="Editar baralho"
+                                onClick={() => setDeckModal({ open: true, editing: deck })}
+                              >
+                                <Edit3 size={14} />
+                              </button>
+                              <button
+                                className="btn btn-sm btn-icon btn-danger"
+                                title="Excluir baralho"
+                                onClick={() => handleDeleteDeck(deck.id)}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
+                          <p className="deck-desc">{deck.description || 'Sem descrição.'}</p>
                         </div>
-                        <p className="deck-desc">{deck.description || 'Sem descrição.'}</p>
-                      </div>
 
-                      <div className="due-pills">
-                        <span className="pill pill-new">Novos: {counts.newCount}</span>
-                        <span className="pill pill-learn">Aprendendo: {counts.learningCount}</span>
-                        <span className="pill pill-review">Revisão: {counts.reviewCount}</span>
-                      </div>
+                        <div className="due-pills">
+                          <span className="pill pill-new">Novos: {counts.newCount}</span>
+                          <span className="pill pill-learn">Aprendendo: {counts.learningCount}</span>
+                          <span className="pill pill-review">Revisão: {counts.reviewCount}</span>
+                        </div>
 
-                      <div className="deck-actions">
-                        <button
-                          className="btn btn-primary"
-                          style={{ flex: 1 }}
-                          onClick={() => setScreen({ name: 'study', deckId: deck.id })}
-                          disabled={counts.totalCards === 0}
-                        >
-                          <Play size={16} />{' '}
-                          {counts.totalDue > 0
-                            ? `Estudar (${counts.totalDue})`
-                            : counts.totalCards > 0
-                              ? 'Praticar / Jogos'
-                              : 'Sem cards'}
-                        </button>
-                        <button className="btn" onClick={() => setScreen({ name: 'deck', deckId: deck.id })}>
-                          <FolderOpen size={16} /> Cards ({counts.totalCards})
-                        </button>
+                        <div className="deck-actions">
+                          <button
+                            className="btn btn-primary"
+                            style={{ flex: 1 }}
+                            onClick={() => setScreen({ name: 'study', deckId: deck.id })}
+                            disabled={counts.totalCards === 0}
+                          >
+                            <Play size={16} />{' '}
+                            {counts.totalDue > 0
+                              ? `Estudar (${counts.totalDue})`
+                              : counts.totalCards > 0
+                                ? 'Praticar / Jogos'
+                                : 'Sem cards'}
+                          </button>
+                          <button className="btn" onClick={() => setScreen({ name: 'deck', deckId: deck.id })}>
+                            <FolderOpen size={16} /> Cards ({counts.totalCards})
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )}
-      </main>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </main>
+
+        {/* Mobile Bottom Navigation */}
+        <nav className="mobile-bottom-nav" aria-label="Navegação mobile">
+          <button
+            type="button"
+            className={`mobile-nav-btn ${isDecksSection ? 'active' : ''}`}
+            onClick={() => setScreen({ name: 'home' })}
+          >
+            <BookOpen size={18} />
+            Baralhos
+          </button>
+          <button
+            type="button"
+            className={`mobile-nav-btn ${screen.name === 'music' ? 'active' : ''}`}
+            onClick={() => setScreen({ name: 'music' })}
+          >
+            <Music size={18} />
+            Music
+          </button>
+          <button
+            type="button"
+            className={`mobile-nav-btn ${screen.name === 'games' ? 'active' : ''}`}
+            onClick={() => setScreen({ name: 'games' })}
+          >
+            <Gamepad2 size={18} />
+            Jogos
+          </button>
+          <button
+            type="button"
+            className="mobile-nav-btn"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Settings size={18} />
+            Config
+          </button>
+        </nav>
+      </div>
 
       {deckModal.open && (
         <DeckModal
@@ -529,48 +735,6 @@ export function App() {
       )}
 
       {authModalOpen && <AuthModal onClose={() => setAuthModalOpen(false)} />}
-
-      <nav className="mobile-bottom-nav" aria-label="Navegação mobile">
-        <button
-          type="button"
-          className={`mobile-nav-btn ${screen.name === 'home' ? 'active' : ''}`}
-          onClick={() => setScreen({ name: 'home' })}
-        >
-          <BookOpen size={18} />
-          Baralhos
-        </button>
-        <button
-          type="button"
-          className="mobile-nav-btn"
-          disabled={data.decks.length === 0}
-          onClick={() =>
-            setCardModal({
-              open: true,
-              editing: null,
-              deckId: activeDeck?.id ?? data.decks[0]?.id ?? '',
-            })
-          }
-        >
-          <Plus size={18} />
-          Novo Card
-        </button>
-        <button
-          type="button"
-          className="mobile-nav-btn"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <Settings size={18} />
-          Config
-        </button>
-        <button
-          type="button"
-          className="mobile-nav-btn"
-          onClick={() => (user ? signOut(auth) : setAuthModalOpen(true))}
-        >
-          {user ? <LogOut size={18} /> : <UserIcon size={18} />}
-          {user ? 'Sair' : 'Conta'}
-        </button>
-      </nav>
     </div>
   );
 }

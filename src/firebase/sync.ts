@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { createInitialStats, normalizeStatsForToday } from '../storage/storage';
+import { createInitialGameRecords, createInitialStats, normalizeStatsForToday } from '../storage/storage';
 import type { AppData } from '../types/anki';
 import { db } from './config';
 
@@ -8,10 +8,18 @@ interface CloudUserDoc extends AppData {
 }
 
 function normalizeCloudData(raw: Partial<CloudUserDoc>): AppData {
+  const defaults = createInitialGameRecords();
   return {
     version: typeof raw.version === 'number' ? raw.version : 1,
     decks: Array.isArray(raw.decks) ? raw.decks : [],
     cards: Array.isArray(raw.cards) ? raw.cards : [],
+    songs: Array.isArray(raw.songs) ? raw.songs : [],
+    gameRecords: {
+      bestRpgFloor: raw.gameRecords?.bestRpgFloor ?? defaults.bestRpgFloor,
+      bestRainScore: raw.gameRecords?.bestRainScore ?? defaults.bestRainScore,
+      bestBlitzScore: raw.gameRecords?.bestBlitzScore ?? defaults.bestBlitzScore,
+      bestBlitzStreak: raw.gameRecords?.bestBlitzStreak ?? defaults.bestBlitzStreak,
+    },
     stats: normalizeStatsForToday(raw.stats ?? createInitialStats()),
     settings: {
       autoPlayAudio: raw.settings?.autoPlayAudio ?? false,
@@ -40,6 +48,8 @@ export async function saveUserCloudData(uid: string, data: AppData): Promise<voi
       version: data.version,
       decks: data.decks,
       cards: data.cards,
+      songs: data.songs,
+      gameRecords: data.gameRecords,
       stats: data.stats,
       settings: data.settings,
       updatedAt: Date.now(),

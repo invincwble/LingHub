@@ -1,7 +1,16 @@
 import { createNewCard } from '../engine/srs';
-import type { AppData, Card, StudyStats } from '../types/anki';
+import type { AppData, Card, GameRecords, StudyStats } from '../types/anki';
 
 const STORAGE_KEY = 'linghub_anki_data_v2';
+
+export function createInitialGameRecords(): GameRecords {
+  return {
+    bestRpgFloor: 0,
+    bestRainScore: 0,
+    bestBlitzScore: 0,
+    bestBlitzStreak: 0,
+  };
+}
 
 export function getTodayKey(now = Date.now()): string {
   const d = new Date(now);
@@ -28,6 +37,8 @@ export function createInitialAppData(now = Date.now()): AppData {
     version: 1,
     decks: [],
     cards: [],
+    songs: [],
+    gameRecords: createInitialGameRecords(),
     stats: createInitialStats(now),
     settings: {
       autoPlayAudio: false,
@@ -71,6 +82,13 @@ export function loadAppData(): AppData {
     }
     return {
       ...parsed,
+      songs: Array.isArray(parsed.songs) ? parsed.songs : [],
+      gameRecords: {
+        bestRpgFloor: parsed.gameRecords?.bestRpgFloor ?? 0,
+        bestRainScore: parsed.gameRecords?.bestRainScore ?? 0,
+        bestBlitzScore: parsed.gameRecords?.bestBlitzScore ?? 0,
+        bestBlitzStreak: parsed.gameRecords?.bestBlitzStreak ?? 0,
+      },
       stats: normalizeStatsForToday(parsed.stats ?? createInitialStats()),
       settings: {
         autoPlayAudio: parsed.settings?.autoPlayAudio ?? false,

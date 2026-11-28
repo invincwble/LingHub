@@ -637,13 +637,729 @@ select {
   display: none;
 }
 
-@media (max-width: 640px) {
-  .topbar-desktop-only {
+/* Desktop Sidebar Layout */
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--bg-elevated);
+  border-right: 1px solid var(--border);
+  padding: 1.15rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sidebar-top {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.sidebar-link {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 11px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-link:hover {
+  background: var(--bg-card);
+  color: var(--text);
+}
+
+.sidebar-link.active {
+  background: var(--primary);
+  color: var(--primary-contrast);
+}
+
+.sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-tools-row {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.sidebar-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.45rem 0.55rem;
+}
+
+.sidebar-account-info {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar-account-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-layout .app-shell {
+  flex: 1;
+  min-width: 0;
+}
+
+.mobile-only-topbar {
+  display: none;
+}
+
+/* Music / LingoClip */
+.music-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.music-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.music-card:hover {
+  border-color: var(--primary);
+}
+
+.music-card-thumb-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.music-card-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.music-card-thumb-wrap:hover .music-card-thumb {
+  transform: scale(1.04);
+}
+
+.music-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  opacity: 0.88;
+}
+
+.music-card-body {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.music-preview-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.5rem;
+}
+
+.music-preview-thumb {
+  width: 84px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.lrc-results-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.lrc-result-item {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.lrc-result-item:hover {
+  border-color: var(--primary);
+}
+
+.music-player-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.music-stage-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.music-video-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.yt-frame-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.yt-frame-mount,
+.yt-frame-mount iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.music-hud-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.music-hud-pill {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.music-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.music-lyrics-column {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  box-shadow: var(--shadow);
+}
+
+.lyrics-stage {
+  min-height: 195px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 1rem 0.5rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.lyric-line {
+  line-height: 1.7;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  cursor: pointer;
+}
+
+.lyric-line.active {
+  font-size: clamp(1.1rem, 2.2vw, 1.38rem);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lyric-line.muted {
+  font-size: 0.94rem;
+  color: var(--text-muted);
+  opacity: 0.45;
+}
+
+.lyric-blank {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  margin: 0 0.15rem;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+}
+
+.lyric-blank.target {
+  border-style: solid;
+  border-color: var(--primary);
+  color: var(--text);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+}
+
+.lyric-blank.solved {
+  border-style: solid;
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--accent-review);
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
+.lyric-blank.skipped {
+  border-style: solid;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--warning);
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
+.music-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+.music-choice-btn {
+  justify-content: flex-start;
+  padding: 0.82rem 0.95rem;
+  font-size: 0.95rem;
+  text-align: left;
+  background: var(--bg-elevated);
+}
+
+.choice-key {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Games Hub & Arenas */
+.games-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1rem;
+}
+
+.game-hub-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.game-hub-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+}
+
+.game-hub-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.game-hub-icon.rpg {
+  color: var(--danger);
+}
+.game-hub-icon.rain {
+  color: var(--accent-new);
+}
+.game-hub-icon.blitz {
+  color: var(--warning);
+}
+
+.game-arena-shell {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.game-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(90px, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 420px;
+}
+
+.game-summary-stat {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.7rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.game-summary-stat span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.game-summary-stat strong {
+  font-size: 1.25rem;
+}
+
+/* RPG Battle */
+.rpg-combatants {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.rpg-unit-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.rpg-unit-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rpg-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.rpg-avatar.player {
+  color: var(--accent-review);
+}
+.rpg-avatar.enemy {
+  color: var(--danger);
+}
+.rpg-avatar.boss {
+  color: var(--warning);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.rpg-hp-text {
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.rpg-hp-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.rpg-hp-fill {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.rpg-hp-fill.player {
+  background: var(--accent-review);
+}
+
+.rpg-hp-fill.enemy {
+  background: var(--danger);
+}
+
+.rpg-timer-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rpg-timer-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.rpg-timer-fill {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.1s linear;
+}
+
+.rpg-timer-fill.urgent {
+  background: var(--danger);
+}
+
+.rpg-timer-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 52px;
+  justify-content: flex-end;
+}
+
+.rpg-feedback-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  z-index: 4;
+}
+
+.rpg-feedback-banner.hit {
+  color: var(--accent-review);
+  border-color: rgba(16, 185, 129, 0.5);
+}
+.rpg-feedback-banner.crit,
+.rpg-feedback-banner.floor {
+  color: var(--warning);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+.rpg-feedback-banner.hurt {
+  color: var(--danger);
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
+/* Word Rain Stage */
+.rain-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.04), transparent 70%), var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s ease;
+}
+
+.rain-stage.rain-damage {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 28px rgba(244, 63, 94, 0.25);
+}
+
+.rain-drop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.rain-drop.target {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.rain-drop.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.rain-ground-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, rgba(244, 63, 94, 0.65), transparent);
+}
+
+.rain-paused-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  z-index: 5;
+}
+
+/* Blitz 60s */
+.blitz-clock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.25rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.blitz-clock.urgent {
+  color: var(--danger);
+}
+
+.blitz-flash-ok {
+  border-color: var(--accent-review);
+}
+
+/* Micro Animations */
+@keyframes shakeX {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+.stage-shake-wrong,
+.stage-shake-hit {
+  animation: shakeX 0.28s ease;
+}
+
+.stage-shake-wrong {
+  border-color: var(--danger) !important;
+}
+
+@media (max-width: 920px) {
+  .music-stage-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .sidebar {
     display: none;
   }
 
+  .mobile-only-topbar {
+    display: block;
+  }
+
   .app-shell {
-    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
   }
 
   .mobile-bottom-nav {
@@ -675,6 +1391,17 @@ select {
 
   .mobile-nav-btn.active {
     color: var(--text);
+  }
+}
+
+@media (max-width: 640px) {
+  .rpg-combatants,
+  .music-choice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rain-stage {
+    height: 300px;
   }
 }
 
