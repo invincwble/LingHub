@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
   BookOpen,
-  Clapperboard,
   Cloud,
   Edit3,
   Flame,
@@ -27,7 +26,6 @@ import { AuthModal } from './components/AuthModal';
 import { GamesHubView } from './components/GamesHubView';
 import { BulkImportModal, CardModal, SettingsBackupModal } from './components/Modals';
 import { MusicView } from './components/MusicView';
-import { ShortsView } from './components/ShortsView';
 import { StudyView } from './components/StudyView';
 import { createNewCard, getDeckDueCounts, getStudyQueue, scheduleCard } from './engine/srs';
 import { auth } from './firebase/config';
@@ -46,7 +44,6 @@ type Screen =
   | { name: 'home' }
   | { name: 'study' }
   | { name: 'music' }
-  | { name: 'shorts' }
   | { name: 'games' };
 
 const DEFAULT_ENGLISH_DECK: Deck = {
@@ -356,7 +353,7 @@ export function App() {
               onClick={() => setScreen({ name: 'home' })}
             >
               <BookOpen size={17} />
-              <span>Palavras</span>
+              <span>Vocabulário</span>
             </button>
 
             <button
@@ -366,15 +363,6 @@ export function App() {
             >
               <Music size={17} />
               <span>Music</span>
-            </button>
-
-            <button
-              type="button"
-              className={`sidebar-link ${screen.name === 'shorts' ? 'active' : ''}`}
-              onClick={() => setScreen({ name: 'shorts' })}
-            >
-              <Clapperboard size={17} />
-              <span>Shorts</span>
             </button>
 
             <button
@@ -501,12 +489,6 @@ export function App() {
               onUpdateSong={handleUpdateSong}
               onDeleteSong={handleDeleteSong}
               onUpdateBestScore={handleUpdateSongScore}
-              onSaveWord={handleSaveWord}
-            />
-          ) : screen.name === 'shorts' ? (
-            <ShortsView
-              youtubeApiKey={data.settings.youtubeApiKey ?? ''}
-              onOpenSettings={() => setSettingsOpen(true)}
               onSaveWord={handleSaveWord}
             />
           ) : screen.name === 'games' ? (
@@ -712,14 +694,14 @@ export function App() {
         </main>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="mobile-bottom-nav" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }} aria-label="Navegação mobile">
+        <nav className="mobile-bottom-nav" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} aria-label="Navegação mobile">
           <button
             type="button"
             className={`mobile-nav-btn ${isWordsSection ? 'active' : ''}`}
             onClick={() => setScreen({ name: 'home' })}
           >
             <BookOpen size={18} />
-            Palavras
+            Vocabulário
           </button>
           <button
             type="button"
@@ -728,14 +710,6 @@ export function App() {
           >
             <Music size={18} />
             Music
-          </button>
-          <button
-            type="button"
-            className={`mobile-nav-btn ${screen.name === 'shorts' ? 'active' : ''}`}
-            onClick={() => setScreen({ name: 'shorts' })}
-          >
-            <Clapperboard size={18} />
-            Shorts
           </button>
           <button
             type="button"
