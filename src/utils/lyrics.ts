@@ -171,7 +171,11 @@ function deterministicHash(seed: string): number {
   return Math.abs(h);
 }
 
-export function buildLyricBlanks(lines: LyricLine[], difficulty: MusicDifficulty): LyricChallengeLine[] {
+export function buildLyricBlanks(
+  lines: LyricLine[],
+  difficulty: MusicDifficulty,
+  seed = 'default',
+): LyricChallengeLine[] {
   const ratio = difficulty === 'easy' ? 0.16 : difficulty === 'medium' ? 0.3 : 0.48;
 
   // Build vocabulary pool from the song itself for realistic distractors
@@ -203,11 +207,11 @@ export function buildLyricBlanks(lines: LyricLine[], difficulty: MusicDifficulty
         ? 0
         : Math.max(1, Math.min(candidateIndices.length, Math.round(candidateIndices.length * ratio)));
 
-    // Deterministically pick blanks per line + difficulty
+    // Pick blanks per line + difficulty + round seed
     const ranked = [...candidateIndices].sort(
       (a, b) =>
-        (deterministicHash(`${line.index}-${difficulty}-${parts[a]}-${a}`) % 1000) -
-        (deterministicHash(`${line.index}-${difficulty}-${parts[b]}-${b}`) % 1000),
+        (deterministicHash(`${seed}-${line.index}-${difficulty}-${parts[a]}-${a}`) % 1000) -
+        (deterministicHash(`${seed}-${line.index}-${difficulty}-${parts[b]}-${b}`) % 1000),
     );
     const chosenSet = new Set(ranked.slice(0, targetCount));
 
@@ -230,7 +234,8 @@ export function buildLyricBlanks(lines: LyricLine[], difficulty: MusicDifficulty
       const usedNorms = new Set([cleanWord]);
 
       const sourcePool = [...vocabPool, ...FALLBACK_DISTRACTORS];
-      const offset = deterministicHash(`${line.index}-${tokenIdx}-${displayAnswer}`) % Math.max(1, sourcePool.length);
+      const offset =
+        deterministicHash(`${seed}-${line.index}-${tokenIdx}-${displayAnswer}`) % Math.max(1, sourcePool.length);
 
       for (let i = 0; i < sourcePool.length && distractors.length < 3; i += 1) {
         const candidate = sourcePool[(offset + i) % sourcePool.length];
@@ -243,8 +248,8 @@ export function buildLyricBlanks(lines: LyricLine[], difficulty: MusicDifficulty
 
       const options = [displayAnswer.toLowerCase(), ...distractors].sort(
         (a, b) =>
-          (deterministicHash(`${line.index}-${tokenIdx}-${a}`) % 1000) -
-          (deterministicHash(`${line.index}-${tokenIdx}-${b}`) % 1000),
+          (deterministicHash(`${seed}-${line.index}-${tokenIdx}-${a}`) % 1000) -
+          (deterministicHash(`${seed}-${line.index}-${tokenIdx}-${b}`) % 1000),
       );
 
       return {

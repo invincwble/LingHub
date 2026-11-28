@@ -552,10 +552,14 @@ function LingoClipPlayer({ song, onBack, onOpenSync, onUpdateBestScore, onSaveWo
   const [difficulty, setDifficulty] = useState<MusicDifficulty>('medium');
   const [inputMode, setInputMode] = useState<'choice' | 'type'>('choice');
   const [autoPause, setAutoPause] = useState(true);
+  const [roundSeed, setRoundSeed] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
 
   const parsedLines = useMemo(() => parseLyrics(song.lyrics), [song.lyrics]);
   const hasTimestamps = useMemo(() => parsedLines.some((l) => l.time !== null), [parsedLines]);
-  const challengeLines = useMemo(() => buildLyricBlanks(parsedLines, difficulty), [parsedLines, difficulty]);
+  const challengeLines = useMemo(
+    () => buildLyricBlanks(parsedLines, difficulty, roundSeed),
+    [parsedLines, difficulty, roundSeed],
+  );
 
   const allBlanks = useMemo(
     () =>
@@ -670,6 +674,7 @@ function LingoClipPlayer({ song, onBack, onOpenSync, onUpdateBestScore, onSaveWo
 
   const resetRound = (nextDifficulty?: MusicDifficulty) => {
     if (nextDifficulty) setDifficulty(nextDifficulty);
+    setRoundSeed(`${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     setSolvedMap({});
     setTypedWord('');
     setScore(0);
@@ -755,9 +760,14 @@ function LingoClipPlayer({ song, onBack, onOpenSync, onUpdateBestScore, onSaveWo
   const isFinished = totalBlanks > 0 && Object.keys(solvedMap).length >= totalBlanks;
   const accuracy = totalBlanks > 0 ? Math.round((correctCount / totalBlanks) * 100) : 0;
 
-  const visibleLineIndexes = [activeLineIndex - 1, activeLineIndex, activeLineIndex + 1].filter(
-    (i) => i >= 0 && i < challengeLines.length,
-  );
+  const visibleLineIndexes = [
+    activeLineIndex - 1,
+    activeLineIndex,
+    activeLineIndex + 1,
+    activeLineIndex + 2,
+    activeLineIndex + 3,
+    activeLineIndex + 4,
+  ].filter((i) => i >= 0 && i < challengeLines.length);
 
   return (
     <div className="music-player-shell">

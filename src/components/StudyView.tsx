@@ -70,13 +70,13 @@ export function StudyView({
   };
 
   const handleRate = (card: Card, rating: ReviewRating) => {
+    setRevealedCardId(null);
+    setTypedByCardId((prev) => {
+      const next = { ...prev };
+      delete next[card.id];
+      return next;
+    });
     if (isFreePractice) {
-      setRevealedCardId(null);
-      setTypedByCardId((prev) => {
-        const next = { ...prev };
-        delete next[card.id];
-        return next;
-      });
       setFreeQueue((prev) => {
         if (!prev) return null;
         const rest = prev.slice(1);
