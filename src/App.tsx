@@ -288,7 +288,7 @@ export function App() {
 
           <div className="topbar-actions">
             <button
-              className="btn btn-sm"
+              className="btn btn-sm topbar-desktop-only"
               onClick={() =>
                 setCardModal({
                   open: true,
@@ -315,7 +315,7 @@ export function App() {
             >
               {data.settings.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button className="btn btn-sm btn-icon" title="Configurações e Backup" onClick={() => setSettingsOpen(true)}>
+            <button className="btn btn-sm btn-icon topbar-desktop-only" title="Configurações e Backup" onClick={() => setSettingsOpen(true)}>
               <Settings size={16} />
             </button>
             {user ? (
@@ -529,6 +529,48 @@ export function App() {
       )}
 
       {authModalOpen && <AuthModal onClose={() => setAuthModalOpen(false)} />}
+
+      <nav className="mobile-bottom-nav" aria-label="Navegação mobile">
+        <button
+          type="button"
+          className={`mobile-nav-btn ${screen.name === 'home' ? 'active' : ''}`}
+          onClick={() => setScreen({ name: 'home' })}
+        >
+          <BookOpen size={18} />
+          Baralhos
+        </button>
+        <button
+          type="button"
+          className="mobile-nav-btn"
+          disabled={data.decks.length === 0}
+          onClick={() =>
+            setCardModal({
+              open: true,
+              editing: null,
+              deckId: activeDeck?.id ?? data.decks[0]?.id ?? '',
+            })
+          }
+        >
+          <Plus size={18} />
+          Novo Card
+        </button>
+        <button
+          type="button"
+          className="mobile-nav-btn"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings size={18} />
+          Config
+        </button>
+        <button
+          type="button"
+          className="mobile-nav-btn"
+          onClick={() => (user ? signOut(auth) : setAuthModalOpen(true))}
+        >
+          {user ? <LogOut size={18} /> : <UserIcon size={18} />}
+          {user ? 'Sair' : 'Conta'}
+        </button>
+      </nav>
     </div>
   );
 }

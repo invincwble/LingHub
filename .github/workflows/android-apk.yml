@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-universal-apk:
     name: Build Universal APK
@@ -55,3 +58,13 @@ jobs:
           path: release-apk/LingHub-universal.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Universal APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" release-apk/LingHub-universal.apk \
+            --title "LingHub Android $TAG" \
+            --notes "APK Universal do LingHub (gerado automaticamente)." \
+            --latest
