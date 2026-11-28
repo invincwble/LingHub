@@ -6,6 +6,7 @@ import { RpgBattleGame } from './games/RpgBattleGame';
 import { WordRainGame } from './games/WordRainGame';
 
 type ActiveGame = null | 'rpg' | 'rain' | 'blitz';
+export type GameDirection = 'en-pt' | 'pt-en';
 
 interface GamesHubViewProps {
   cards: Card[];
@@ -15,6 +16,7 @@ interface GamesHubViewProps {
 
 export function GamesHubView({ cards, records, onUpdateRecords }: GamesHubViewProps) {
   const [activeGame, setActiveGame] = useState<ActiveGame>(null);
+  const [direction, setDirection] = useState<GameDirection>('en-pt');
 
   const playableCards = cards;
   const hasEnoughCards = playableCards.length >= 2;
@@ -23,6 +25,7 @@ export function GamesHubView({ cards, records, onUpdateRecords }: GamesHubViewPr
     return (
       <RpgBattleGame
         cards={playableCards}
+        direction={direction}
         bestFloor={records.bestRpgFloor}
         onUpdateRecord={(floor) =>
           onUpdateRecords((prev) => ({
@@ -39,6 +42,7 @@ export function GamesHubView({ cards, records, onUpdateRecords }: GamesHubViewPr
     return (
       <WordRainGame
         cards={playableCards}
+        direction={direction}
         bestScore={records.bestRainScore}
         onUpdateRecord={(score) =>
           onUpdateRecords((prev) => ({
@@ -55,6 +59,7 @@ export function GamesHubView({ cards, records, onUpdateRecords }: GamesHubViewPr
     return (
       <Blitz60Game
         cards={playableCards}
+        direction={direction}
         bestScore={records.bestBlitzScore}
         bestStreak={records.bestBlitzStreak}
         onUpdateRecords={(score, streak) =>
@@ -80,7 +85,25 @@ export function GamesHubView({ cards, records, onUpdateRecords }: GamesHubViewPr
             Pratique suas palavras de inglês em desafios rápidos com recordes salvos na sua conta.
           </div>
         </div>
-        <span className="pill">{cards.length} palavras disponíveis</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <div className="mode-toggle" role="group" aria-label="Direção do idioma nos jogos">
+            <button
+              type="button"
+              className={`mode-toggle-btn ${direction === 'en-pt' ? 'active' : ''}`}
+              onClick={() => setDirection('en-pt')}
+            >
+              ENG → PT
+            </button>
+            <button
+              type="button"
+              className={`mode-toggle-btn ${direction === 'pt-en' ? 'active' : ''}`}
+              onClick={() => setDirection('pt-en')}
+            >
+              PT → ENG
+            </button>
+          </div>
+          <span className="pill">{cards.length} palavras</span>
+        </div>
       </div>
 
       {!hasEnoughCards && (

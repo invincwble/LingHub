@@ -16,9 +16,11 @@ import {
 import type { Card } from '../../types/anki';
 import { shuffleArray } from '../../utils/gameGenerators';
 import { compareTypedAnswer } from '../../utils/typingDiff';
+import type { GameDirection } from '../GamesHubView';
 
 interface RpgBattleGameProps {
   cards: Card[];
+  direction: GameDirection;
   bestFloor: number;
   onUpdateRecord: (floor: number) => void;
   onBack: () => void;
@@ -55,19 +57,23 @@ function createEnemy(floor: number): EnemySpec {
   };
 }
 
-function buildOptions(cards: Card[], target: Card): string[] {
+function buildOptions(cards: Card[], target: Card, direction: GameDirection): string[] {
+  const answer = direction === 'en-pt' ? target.back : target.front;
   const distractors = shuffleArray(
-    cards.filter((c) => c.id !== target.id && c.back.trim().toLowerCase() !== target.back.trim().toLowerCase()),
+    cards.filter((c) => {
+      const candidate = direction === 'en-pt' ? c.back : c.front;
+      return c.id !== target.id && candidate.trim().toLowerCase() !== answer.trim().toLowerCase();
+    }),
   )
     .slice(0, 3)
-    .map((c) => c.back);
-  return shuffleArray([target.back, ...distractors]);
+    .map((c) => (direction === 'en-pt' ? c.back : c.front));
+  return shuffleArray([answer, ...distractors]);
 }
 
 const PLAYER_MAX_HP = 100;
 const TURN_SECONDS = 12;
 
-export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgBattleGameProps) {
+export function RpgBattleGame({ cards, direction, bestFloor, onUpdateRecord, onBack }: RpgBattleGameProps) {
   const [floor, setFloor] = useState(1);
   const [enemy, setEnemy] = useState<EnemySpec>(() => createEnemy(1));
   const [enemyHp, setEnemyHp] = useState(() => createEnemy(1).maxHp);
@@ -82,10 +88,12 @@ export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgB
   const [typed, setTyped] = useState('');
   const [turn, setTurn] = useState<{ card: Card; options: string[] }>(() => {
     const initial = cards[Math.floor(Math.random() * cards.length)];
-    return { card: initial, options: buildOptions(cards, initial) };
+    return { card: initial, options: buildOptions(cards, initial, direction) };
   });
   const currentCard = turn.card;
   const options = turn.options;
+  const promptText = direction === 'en-pt' ? currentCard.front : currentCard.back;
+  const expectedText = direction === 'en-pt' ? currentCard.back : currentCard.front;
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
 
   const [battleFeedback, setBattleFeedback] = useState<{
@@ -102,7 +110,7 @@ export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgB
   const pickNextCard = (excludeId?: string) => {
     const pool = cards.length > 1 ? cards.filter((c) => c.id !== excludeId) : cards;
     const next = pool[Math.floor(Math.random() * pool.length)];
-    setTurn({ card: next, options: buildOptions(cards, next) });
+    setTurn({ card: next, options: buildOptions(cards, next, direction) });
     setTyped('');
     setTimeLeft(TURN_SECONDS);
   };
@@ -119,7 +127,7 @@ export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgB
     setBattleFeedback({
       kind: 'hurt',
       text: `-${dmg} HP · ${reason}`,
-      detail: `Resposta: ${currentCard.back}`,
+      detail: `Resposta: ${expectedText}`,
     });
 
     window.setTimeout(() => {
@@ -202,7 +210,14 @@ export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgB
 
   const handleChoice = (opt: string) => {
     if (lockedRef.current || isGameOver) return;
-    if (opt.trim().toLowerCase() === currentCard.back.trim().toLowerCase()) {
+    const normOpt = opt.trim().toLowerCase();
+    const normPrompt = promptText.trim().toLowerCase();
+    const isMatch = cards.some((c) =>
+      direction === 'en-pt'
+        ? c.front.trim().toLowerCase() === normPrompt && c.back.trim().toLowerCase() === normOpt
+        : c.back.trim().toLowerCase() === normPrompt && c.front.trim().toLowerCase() === normOpt,
+    );
+    if (isMatch) {
       triggerPlayerAttack();
     } else {
       triggerEnemyAttack('Errou o golpe!');
@@ -380,9 +395,13 @@ export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgB
           </div>
         )}
 
-        <div className="stat-label">Traduza para atacar o inimigo:</div>
-        <div className="flashcard-front">{currentCard.front}</div>
-        {currentCard.phonetic && <div className="flashcard-phonetic">{currentCard.phonetic}</div>}
+        <div className="stat-label">
+          {direction === 'en-pt' ? 'Traduza para português para atacar:' : 'Traduza para inglês para atacar:'}
+        </div>
+        <div className="flashcard-front">{promptText}</div>
+        {direction === 'en-pt' && currentCard.phonetic && (
+          <div className="flashcard-phonetic">{currentCard.phonetic}</div>
+        )}
       </div>
 
       {inputMode === 'choice' ? (
@@ -406,8 +425,12 @@ export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgB
           onSubmit={(e) => {
             e.preventDefault();
             if (lockedRef.current || !typed.trim()) return;
-            const res = compareTypedAnswer(typed, currentCard.back);
-            if (res.isNormalizedMatch) {
+            const normPrompt = promptText.trim().toLowerCase();
+            const equivalentAnswers = cards
+              .filter((c) => (direction === 'en-pt' ? c.front : c.back).trim().toLowerCase() === normPrompt)
+              .map((c) => (direction === 'en-pt' ? c.back : c.front));
+            const isMatch = equivalentAnswers.some((ans) => compareTypedAnswer(typed, ans).isNormalizedMatch);
+            if (isMatch) {
               triggerPlayerAttack();
             } else {
               triggerEnemyAttack('Errou a tradução!');
@@ -417,7 +440,11 @@ export function RpgBattleGame({ cards, bestFloor, onUpdateRecord, onBack }: RpgB
           <input
             className="input typing-input"
             autoFocus
-            placeholder="Digite a tradução em português e aperte Enter..."
+            placeholder={
+              direction === 'en-pt'
+                ? 'Digite a tradução em português e aperte Enter...'
+                : 'Digite a tradução em inglês e aperte Enter...'
+            }
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />

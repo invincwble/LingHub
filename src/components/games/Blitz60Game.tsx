@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Flame, RotateCcw, Timer, Trophy, Zap } from 'lucide-react';
 import type { Card } from '../../types/anki';
 import { shuffleArray } from '../../utils/gameGenerators';
+import type { GameDirection } from '../GamesHubView';
 
 interface Blitz60GameProps {
   cards: Card[];
+  direction: GameDirection;
   bestScore: number;
   bestStreak: number;
   onUpdateRecords: (score: number, streak: number) => void;
@@ -19,14 +21,14 @@ interface BlitzQuestion {
   options: string[];
 }
 
-function buildBlitzQuestion(cards: Card[], excludeId?: string): BlitzQuestion {
+function buildBlitzQuestion(cards: Card[], direction: GameDirection, excludeId?: string): BlitzQuestion {
   const pool = cards.length > 1 ? cards.filter((c) => c.id !== excludeId) : cards;
   const card = pool[Math.floor(Math.random() * pool.length)];
-  const reverse = Math.random() >= 0.65;
+  const reverse = direction === 'pt-en';
 
   const prompt = reverse ? card.back : card.front;
   const answer = reverse ? card.front : card.back;
-  const directionLabel = reverse ? 'PT → EN' : 'EN → PT';
+  const directionLabel = reverse ? 'PT → ENG' : 'ENG → PT';
 
   const distractors = shuffleArray(
     cards.filter((c) => {
@@ -48,7 +50,7 @@ function buildBlitzQuestion(cards: Card[], excludeId?: string): BlitzQuestion {
 
 const BLITZ_DURATION = 60;
 
-export function Blitz60Game({ cards, bestScore, bestStreak, onUpdateRecords, onBack }: Blitz60GameProps) {
+export function Blitz60Game({ cards, direction, bestScore, bestStreak, onUpdateRecords, onBack }: Blitz60GameProps) {
   const [started, setStarted] = useState(false);
   const [timeLeft, setTimeLeft] = useState(BLITZ_DURATION);
   const [score, setScore] = useState(0);
@@ -57,7 +59,7 @@ export function Blitz60Game({ cards, bestScore, bestStreak, onUpdateRecords, onB
   const [correctCount, setCorrectCount] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
   const [flash, setFlash] = useState<'none' | 'correct' | 'wrong'>('none');
-  const [question, setQuestion] = useState<BlitzQuestion>(() => buildBlitzQuestion(cards));
+  const [question, setQuestion] = useState<BlitzQuestion>(() => buildBlitzQuestion(cards, direction));
 
   const savedEndRef = useRef(false);
   const isFinished = started && timeLeft <= 0;
@@ -84,7 +86,7 @@ export function Blitz60Game({ cards, bestScore, bestStreak, onUpdateRecords, onB
     if (!started || isFinished) return;
     const normOpt = opt.trim().toLowerCase();
     const normPrompt = question.prompt.trim().toLowerCase();
-    const isReverse = question.directionLabel === 'PT → EN';
+    const isReverse = direction === 'pt-en';
     const isCorrect =
       normOpt === question.answer.trim().toLowerCase() ||
       cards.some((c) =>
@@ -108,7 +110,7 @@ export function Blitz60Game({ cards, bestScore, bestStreak, onUpdateRecords, onB
     }
 
     window.setTimeout(() => setFlash('none'), 160);
-    setQuestion(buildBlitzQuestion(cards, question.card.id));
+    setQuestion(buildBlitzQuestion(cards, direction, question.card.id));
   };
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function Blitz60Game({ cards, bestScore, bestStreak, onUpdateRecords, onB
     setCorrectCount(0);
     setWrongCount(0);
     setFlash('none');
-    setQuestion(buildBlitzQuestion(cards));
+    setQuestion(buildBlitzQuestion(cards, direction));
   };
 
   if (!started) {

@@ -14,9 +14,11 @@ import {
 import type { Card } from '../../types/anki';
 import { shuffleArray } from '../../utils/gameGenerators';
 import { normalizeLyricWord } from '../../utils/lyrics';
+import type { GameDirection } from '../GamesHubView';
 
 interface WordRainGameProps {
   cards: Card[];
+  direction: GameDirection;
   bestScore: number;
   onUpdateRecord: (score: number) => void;
   onBack: () => void;
@@ -30,17 +32,21 @@ interface FallingWord {
   speed: number; // % per second
 }
 
-function buildChoiceOptions(cards: Card[], target: Card | null): string[] {
+function buildChoiceOptions(cards: Card[], target: Card | null, direction: GameDirection): string[] {
   if (!target) return [];
+  const answer = direction === 'en-pt' ? target.back : target.front;
   const distractors = shuffleArray(
-    cards.filter((c) => c.id !== target.id && c.back.trim().toLowerCase() !== target.back.trim().toLowerCase()),
+    cards.filter((c) => {
+      const candidate = direction === 'en-pt' ? c.back : c.front;
+      return c.id !== target.id && candidate.trim().toLowerCase() !== answer.trim().toLowerCase();
+    }),
   )
     .slice(0, 3)
-    .map((c) => c.back);
-  return shuffleArray([target.back, ...distractors]);
+    .map((c) => (direction === 'en-pt' ? c.back : c.front));
+  return shuffleArray([answer, ...distractors]);
 }
 
-export function WordRainGame({ cards, bestScore, onUpdateRecord, onBack }: WordRainGameProps) {
+export function WordRainGame({ cards, direction, bestScore, onUpdateRecord, onBack }: WordRainGameProps) {
   const [inputMode, setInputMode] = useState<'choice' | 'type'>('choice');
   const [paused, setPaused] = useState(false);
   const [lives, setLives] = useState(3);
@@ -71,9 +77,9 @@ export function WordRainGame({ cards, bestScore, onUpdateRecord, onBack }: WordR
   }, [falling]);
 
   const choiceOptions = useMemo(
-    () => buildChoiceOptions(cards, targetWord?.card ?? null),
+    () => buildChoiceOptions(cards, targetWord?.card ?? null, direction),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cards, targetWord?.uid],
+    [cards, targetWord?.uid, direction],
   );
 
   // Main requestAnimationFrame loop
@@ -157,7 +163,14 @@ export function WordRainGame({ cards, bestScore, onUpdateRecord, onBack }: WordR
 
   const handleChoice = (option: string) => {
     if (!targetWord || isGameOver || paused) return;
-    if (option.trim().toLowerCase() === targetWord.card.back.trim().toLowerCase()) {
+    const normOpt = option.trim().toLowerCase();
+    const normPrompt = (direction === 'en-pt' ? targetWord.card.front : targetWord.card.back).trim().toLowerCase();
+    const isMatch = cards.some((c) =>
+      direction === 'en-pt'
+        ? c.front.trim().toLowerCase() === normPrompt && c.back.trim().toLowerCase() === normOpt
+        : c.back.trim().toLowerCase() === normPrompt && c.front.trim().toLowerCase() === normOpt,
+    );
+    if (isMatch) {
       destroyWord(targetWord.uid);
     } else {
       setCombo(0);
@@ -169,7 +182,14 @@ export function WordRainGame({ cards, bestScore, onUpdateRecord, onBack }: WordR
   const tryTypedMatch = (value: string) => {
     const norm = normalizeLyricWord(value);
     if (!norm) return false;
-    const hit = falling.find((item) => normalizeLyricWord(item.card.back) === norm);
+    const hit = falling.find((item) => {
+      const prompt = (direction === 'en-pt' ? item.card.front : item.card.back).trim().toLowerCase();
+      return cards.some(
+        (c) =>
+          (direction === 'en-pt' ? c.front : c.back).trim().toLowerCase() === prompt &&
+          normalizeLyricWord(direction === 'en-pt' ? c.back : c.front) === norm,
+      );
+    });
     if (hit) {
       destroyWord(hit.uid);
       setTyped('');
@@ -319,7 +339,7 @@ export function WordRainGame({ cards, bestScore, onUpdateRecord, onBack }: WordR
                 top: `${item.yPct}%`,
               }}
             >
-              {item.card.front}
+              {direction === 'en-pt' ? item.card.front : item.card.back}
             </div>
           );
         })}
