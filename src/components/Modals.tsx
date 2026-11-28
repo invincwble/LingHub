@@ -101,6 +101,7 @@ export function DeckModal({ initial, onClose, onSave }: DeckModalProps) {
 
 interface CardModalProps {
   decks: Deck[];
+  cards: Card[];
   defaultDeckId: string;
   initial?: Card | null;
   geminiApiKey: string;
@@ -119,6 +120,7 @@ interface CardModalProps {
 
 export function CardModal({
   decks,
+  cards,
   defaultDeckId,
   initial,
   geminiApiKey,
@@ -134,6 +136,7 @@ export function CardModal({
   const [translating, setTranslating] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [translateError, setTranslateError] = useState('');
+  const [duplicateError, setDuplicateError] = useState('');
 
   const selectedDeck = decks.find((d) => d.id === deckId);
   const sourceLang = selectedDeck?.language ?? 'en-US';
@@ -188,11 +191,24 @@ export function CardModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!front.trim() || !back.trim()) return;
+    const cleanFront = front.trim();
+    const cleanBack = back.trim();
+    if (!cleanFront || !cleanBack) return;
+
+    const normalized = cleanFront.toLowerCase();
+    const isDuplicate = cards.some(
+      (c) => c.deckId === deckId && c.id !== initial?.id && c.front.trim().toLowerCase() === normalized,
+    );
+    if (isDuplicate) {
+      setDuplicateError('Essa palavra/frase já existe neste baralho.');
+      return;
+    }
+    setDuplicateError('');
+
     onSave({
       deckId,
-      front: front.trim(),
-      back: back.trim(),
+      front: cleanFront,
+      back: cleanBack,
       phonetic: phonetic.trim(),
       example: initial?.example ?? '',
       exampleTranslation: initial?.exampleTranslation ?? '',
@@ -260,9 +276,13 @@ export function CardModal({
             className="input"
             placeholder="Ex: Look forward to"
             value={front}
-            onChange={(e) => setFront(e.target.value)}
+            onChange={(e) => {
+              setFront(e.target.value);
+              if (duplicateError) setDuplicateError('');
+            }}
             required
           />
+          {duplicateError && <span style={{ fontSize: '0.82rem', color: 'var(--danger)' }}>{duplicateError}</span>}
           <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}>
               <input

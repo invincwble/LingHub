@@ -248,10 +248,25 @@ export function App() {
     if (!bulkImportDeckId) return;
     const imported = parseBulkCardsText(text, bulkImportDeckId);
     if (imported.length > 0) {
-      setData((prev) => ({
-        ...prev,
-        cards: [...imported, ...prev.cards],
-      }));
+      setData((prev) => {
+        const existingSet = new Set(
+          prev.cards
+            .filter((c) => c.deckId === bulkImportDeckId)
+            .map((c) => c.front.trim().toLowerCase()),
+        );
+        const uniqueNew: Card[] = [];
+        for (const card of imported) {
+          const key = card.front.trim().toLowerCase();
+          if (!existingSet.has(key)) {
+            existingSet.add(key);
+            uniqueNew.push(card);
+          }
+        }
+        return {
+          ...prev,
+          cards: [...uniqueNew, ...prev.cards],
+        };
+      });
     }
     setBulkImportDeckId(null);
   };
@@ -322,6 +337,14 @@ export function App() {
   const handleSaveSongWordToDeck = (deckId: string, word: string) => {
     const clean = word.trim();
     if (!clean) return;
+    const key = clean.toLowerCase();
+    const alreadyExists = data.cards.some(
+      (c) => c.deckId === deckId && c.front.trim().toLowerCase() === key,
+    );
+    if (alreadyExists) {
+      window.alert('Essa palavra já existe neste baralho.');
+      return;
+    }
     const newCard = createNewCard({
       id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       deckId,
@@ -734,6 +757,7 @@ export function App() {
       {cardModal.open && (
         <CardModal
           decks={data.decks}
+          cards={data.cards}
           defaultDeckId={cardModal.deckId}
           initial={cardModal.editing}
           geminiApiKey={data.settings.geminiApiKey ?? ''}
