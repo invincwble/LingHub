@@ -147,6 +147,21 @@ export function parseLyrics(raw: string): LyricLine[] {
   }));
 }
 
+export function formatLrcTimestamp(seconds: number): string {
+  const safe = Math.max(0, seconds);
+  const mins = Math.floor(safe / 60);
+  const secs = Math.floor(safe % 60);
+  const centis = Math.floor((safe - Math.floor(safe)) * 100);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+}
+
+export function serializeLrcLines(lines: Array<{ time: number | null; text: string }>): string {
+  return lines
+    .filter((l) => l.text.trim().length > 0)
+    .map((l) => (l.time !== null ? `[${formatLrcTimestamp(l.time)}] ${l.text.trim()}` : l.text.trim()))
+    .join('\n');
+}
+
 function deterministicHash(seed: string): number {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i += 1) {

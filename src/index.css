@@ -1320,6 +1320,39 @@ select {
   border-color: var(--accent-review);
 }
 
+/* Manual Lyrics Sync Editor */
+.sync-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 410px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.sync-line-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sync-line-row.active {
+  border-color: var(--primary);
+  background: var(--bg-card-hover);
+}
+
+.sync-line-text {
+  flex: 1;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
 /* Micro Animations */
 @keyframes shakeX {
   0%,

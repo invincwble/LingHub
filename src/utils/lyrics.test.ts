@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildLyricBlanks, extractYouTubeId, normalizeLyricWord, parseLyrics } from './lyrics';
+import {
+  buildLyricBlanks,
+  extractYouTubeId,
+  formatLrcTimestamp,
+  normalizeLyricWord,
+  parseLyrics,
+  serializeLrcLines,
+} from './lyrics';
 
 describe('lyrics utilities', () => {
   it('extracts YouTube video IDs from common URL formats', () => {
@@ -29,5 +36,14 @@ describe('lyrics utilities', () => {
       expect(blank.options).toHaveLength(4);
       expect(blank.options.map(normalizeLyricWord)).toContain(blank.cleanWord);
     }
+  });
+
+  it('formats and serializes LRC timestamps cleanly', () => {
+    expect(formatLrcTimestamp(75.42)).toBe('01:15.42');
+    const serialized = serializeLrcLines([
+      { time: 5.5, text: 'First line' },
+      { time: null, text: 'Second line' },
+    ]);
+    expect(serialized).toBe('[00:05.50] First line\nSecond line');
   });
 });

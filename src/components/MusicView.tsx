@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Clock,
   Edit3,
   FastForward,
   Flame,
@@ -22,10 +24,12 @@ import {
   buildLyricBlanks,
   extractYouTubeId,
   fetchYouTubeMeta,
+  formatLrcTimestamp,
   getYouTubeThumbnail,
   normalizeLyricWord,
   parseLyrics,
   searchSyncedLyrics,
+  serializeLrcLines,
   type LrcSearchResult,
   type MusicDifficulty,
 } from '../utils/lyrics';
@@ -314,15 +318,238 @@ function SongImportModal({ initial, onClose, onSave }: SongModalProps) {
   );
 }
 
+interface LyricsSyncEditorProps {
+  song: SongItem;
+  onCancel: () => void;
+  onSaveLyrics: (lyrics: string) => void;
+}
+
+function LyricsSyncEditor({ song, onCancel, onSaveLyrics }: LyricsSyncEditorProps) {
+  const [lines, setLines] = useState<Array<{ time: number | null; text: string }>>(() =>
+    parseLyrics(song.lyrics).map((l) => ({ time: l.time, text: l.text })),
+  );
+  const [cursor, setCursor] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<YTPlayerInstance | null>(null);
+  const activeLineRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadYouTubeIframeAPI().then(() => {
+      if (!active || !playerContainerRef.current || !window.YT?.Player) return;
+      playerContainerRef.current.innerHTML = '';
+      const mountEl = document.createElement('div');
+      playerContainerRef.current.appendChild(mountEl);
+
+      playerRef.current = new window.YT.Player(mountEl, {
+        videoId: song.youtubeId,
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+        events: {
+          onStateChange: (ev) => {
+            setIsPlaying(ev.data === 1);
+          },
+        },
+      });
+    });
+
+    return () => {
+      active = false;
+      try {
+        playerRef.current?.destroy();
+      } catch {
+        // ignore
+      }
+      playerRef.current = null;
+    };
+  }, [song.youtubeId]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const player = playerRef.current;
+      if (!player || typeof player.getCurrentTime !== 'function') return;
+      setCurrentTime(player.getCurrentTime());
+    }, 100);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    activeLineRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [cursor]);
+
+  const stampCurrentLine = () => {
+    if (cursor >= lines.length) return;
+    const t = playerRef.current?.getCurrentTime?.() ?? currentTime;
+    setLines((prev) => prev.map((l, idx) => (idx === cursor ? { ...l, time: Number(t.toFixed(2)) } : l)));
+    setCursor((c) => Math.min(lines.length - 1, c + 1));
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        stampCurrentLine();
+      } else if (e.code === 'ArrowUp') {
+        e.preventDefault();
+        setCursor((c) => Math.max(0, c - 1));
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        setCursor((c) => Math.min(lines.length - 1, c + 1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const stampedCount = lines.filter((l) => l.time !== null).length;
+
+  return (
+    <div className="music-player-shell">
+      <div className="study-header" style={{ flexWrap: 'wrap' }}>
+        <button className="btn btn-sm" onClick={onCancel}>
+          <ArrowLeft size={16} /> Voltar
+        </button>
+        <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Sincronizar Letra · {song.title}</div>
+        <button
+          className="btn btn-primary btn-sm"
+          onClick={() => onSaveLyrics(serializeLrcLines(lines))}
+        >
+          <Check size={15} /> Salvar Sincronização
+        </button>
+      </div>
+
+      <div className="music-stage-grid">
+        <div className="music-video-column">
+          <div className="yt-frame-wrap">
+            <div ref={playerContainerRef} className="yt-frame-mount" />
+          </div>
+
+          <div className="music-hud-row">
+            <div className="music-hud-pill">
+              <span className="stat-label">Tempo Atual</span>
+              <strong>{formatLrcTimestamp(currentTime)}</strong>
+            </div>
+            <div className="music-hud-pill">
+              <span className="stat-label">Linha</span>
+              <strong>
+                {Math.min(cursor + 1, lines.length)}/{lines.length}
+              </strong>
+            </div>
+            <div className="music-hud-pill">
+              <span className="stat-label">Marcadas</span>
+              <strong>
+                {stampedCount}/{lines.length}
+              </strong>
+            </div>
+          </div>
+
+          <div className="music-controls-row">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                const t = Math.max(0, (playerRef.current?.getCurrentTime?.() ?? 0) - 3);
+                playerRef.current?.seekTo(t, true);
+              }}
+            >
+              <RotateCcw size={14} /> -3s
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => (isPlaying ? playerRef.current?.pauseVideo() : playerRef.current?.playVideo())}
+            >
+              {isPlaying ? <Pause size={14} /> : <Play size={14} />} {isPlaying ? 'Pausar' : 'Tocar'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setLines((prev) => prev.map((l) => ({ ...l, time: null })))}
+            >
+              Limpar Tempos
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ padding: '0.9rem', fontSize: '0.98rem' }}
+            onClick={stampCurrentLine}
+          >
+            <Clock size={17} /> Marcar Tempo Nesta Linha (Espaço)
+          </button>
+        </div>
+
+        <div className="music-lyrics-column">
+          <div className="stat-label">
+            Dê Play no vídeo e aperte <strong>Espaço</strong> (ou clique no botão) exatamente quando cada linha começar a ser cantada:
+          </div>
+
+          <div className="sync-lines-list">
+            {lines.map((line, idx) => {
+              const isSelected = idx === cursor;
+              return (
+                <div
+                  key={idx}
+                  ref={isSelected ? activeLineRef : null}
+                  className={`sync-line-row ${isSelected ? 'active' : ''}`}
+                  onClick={() => setCursor(idx)}
+                >
+                  <button
+                    type="button"
+                    className={`pill ${line.time !== null ? 'pill-review' : ''}`}
+                    style={{ border: 'none', cursor: 'pointer', flexShrink: 0 }}
+                    title="Pular vídeo para este tempo"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCursor(idx);
+                      if (line.time !== null) {
+                        playerRef.current?.seekTo(line.time, true);
+                        playerRef.current?.playVideo();
+                      }
+                    }}
+                  >
+                    {line.time !== null ? formatLrcTimestamp(line.time) : '--:--.--'}
+                  </button>
+
+                  <span className="sync-line-text">{line.text}</span>
+
+                  {line.time !== null && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-icon"
+                      title="Limpar tempo desta linha"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, time: null } : l)));
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface LingoClipPlayerProps {
   song: SongItem;
   decks: Deck[];
   onBack: () => void;
+  onOpenSync: () => void;
   onUpdateBestScore: (songId: string, score: number) => void;
   onSaveWordToDeck: (deckId: string, word: string) => void;
 }
 
-function LingoClipPlayer({ song, decks, onBack, onUpdateBestScore, onSaveWordToDeck }: LingoClipPlayerProps) {
+function LingoClipPlayer({ song, decks, onBack, onOpenSync, onUpdateBestScore, onSaveWordToDeck }: LingoClipPlayerProps) {
   const [difficulty, setDifficulty] = useState<MusicDifficulty>('medium');
   const [inputMode, setInputMode] = useState<'choice' | 'type'>('choice');
   const [autoPause, setAutoPause] = useState(true);
@@ -553,21 +780,26 @@ function LingoClipPlayer({ song, decks, onBack, onUpdateBestScore, onSaveWordToD
           ))}
         </div>
 
-        <div className="mode-toggle" role="group">
-          <button
-            type="button"
-            className={`mode-toggle-btn ${inputMode === 'choice' ? 'active' : ''}`}
-            onClick={() => setInputMode('choice')}
-          >
-            <ListChecks size={14} /> Opções
+        <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-sm" onClick={onOpenSync}>
+            <Clock size={14} /> Sincronizar Letra
           </button>
-          <button
-            type="button"
-            className={`mode-toggle-btn ${inputMode === 'type' ? 'active' : ''}`}
-            onClick={() => setInputMode('type')}
-          >
-            <Keyboard size={14} /> Digitar
-          </button>
+          <div className="mode-toggle" role="group">
+            <button
+              type="button"
+              className={`mode-toggle-btn ${inputMode === 'choice' ? 'active' : ''}`}
+              onClick={() => setInputMode('choice')}
+            >
+              <ListChecks size={14} /> Opções
+            </button>
+            <button
+              type="button"
+              className={`mode-toggle-btn ${inputMode === 'type' ? 'active' : ''}`}
+              onClick={() => setInputMode('type')}
+            >
+              <Keyboard size={14} /> Digitar
+            </button>
+          </div>
         </div>
       </div>
 
@@ -783,12 +1015,34 @@ export function MusicView({
   onSaveWordToDeck,
 }: MusicViewProps) {
   const [activeSongId, setActiveSongId] = useState<string | null>(null);
+  const [syncingSongId, setSyncingSongId] = useState<string | null>(null);
   const [modalState, setModalState] = useState<{ open: boolean; editing: SongItem | null }>({
     open: false,
     editing: null,
   });
 
+  const syncingSong = songs.find((s) => s.id === syncingSongId) ?? null;
   const activeSong = songs.find((s) => s.id === activeSongId) ?? null;
+
+  if (syncingSong) {
+    return (
+      <LyricsSyncEditor
+        song={syncingSong}
+        onCancel={() => setSyncingSongId(null)}
+        onSaveLyrics={(lyrics) => {
+          onUpdateSong(syncingSong.id, {
+            youtubeId: syncingSong.youtubeId,
+            title: syncingSong.title,
+            artist: syncingSong.artist,
+            language: syncingSong.language,
+            lyrics,
+          });
+          setSyncingSongId(null);
+          setActiveSongId(syncingSong.id);
+        }}
+      />
+    );
+  }
 
   if (activeSong) {
     return (
@@ -796,6 +1050,7 @@ export function MusicView({
         song={activeSong}
         decks={decks}
         onBack={() => setActiveSongId(null)}
+        onOpenSync={() => setSyncingSongId(activeSong.id)}
         onUpdateBestScore={onUpdateBestScore}
         onSaveWordToDeck={onSaveWordToDeck}
       />
@@ -851,6 +1106,13 @@ export function MusicView({
                       <div className="stat-label">{song.artist || 'YouTube'}</div>
                     </div>
                     <div style={{ display: 'flex', gap: '0.25rem' }}>
+                      <button
+                        className="btn btn-sm btn-icon"
+                        title="Sincronizar letra manualmente"
+                        onClick={() => setSyncingSongId(song.id)}
+                      >
+                        <Clock size={14} />
+                      </button>
                       <button
                         className="btn btn-sm btn-icon"
                         title="Editar música"
