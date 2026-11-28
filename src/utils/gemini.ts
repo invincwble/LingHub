@@ -31,7 +31,7 @@ export async function translateWithGemini(
 
   for (const model of GEMINI_MODELS) {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 60000);
 
     try {
       response = await fetch(
