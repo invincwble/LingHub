@@ -657,7 +657,7 @@ function LingoClipPlayer({ song, decks, onBack, onOpenSync, onUpdateBestScore, o
         const deadline = nextLine?.time ?? (activeBlankEntry.lineTime !== null ? activeBlankEntry.lineTime + 4.5 : null);
         if (
           deadline !== null &&
-          t >= deadline - 0.15 &&
+          t >= deadline + 3.0 &&
           autoPausedForIdRef.current !== activeBlankEntry.token.id
         ) {
           autoPausedForIdRef.current = activeBlankEntry.token.id;
@@ -845,7 +845,7 @@ function LingoClipPlayer({ song, decks, onBack, onOpenSync, onUpdateBestScore, o
             {hasTimestamps && (
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', color: 'var(--text-muted)', cursor: 'pointer', marginLeft: 'auto' }}>
                 <input type="checkbox" checked={autoPause} onChange={(e) => setAutoPause(e.target.checked)} />
-                Auto-pausar
+                Auto-pausar (3s)
               </label>
             )}
           </div>
