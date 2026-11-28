@@ -19,7 +19,7 @@ function NotEnoughCards({ min }: { min: number }) {
   );
 }
 
-export function MatchMode({ cards, language }: GameModeProps) {
+export function MatchMode({ cards }: GameModeProps) {
   const [round, setRound] = useState(() => buildMatchRound(cards, 6));
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [selectedRight, setSelectedRight] = useState<string | null>(null);
@@ -56,9 +56,8 @@ export function MatchMode({ cards, language }: GameModeProps) {
     }
   };
 
-  const handleLeftClick = (pairId: string, text: string) => {
+  const handleLeftClick = (pairId: string) => {
     if (matchedIds.includes(pairId) || wrongPair) return;
-    if (isSpeechSupported()) speakText(text, language);
     if (selectedRight) {
       evaluatePair(pairId, selectedRight);
     } else {
@@ -112,7 +111,7 @@ export function MatchMode({ cards, language }: GameModeProps) {
                 key={item.pairId}
                 type="button"
                 disabled={matched}
-                onClick={() => handleLeftClick(item.pairId, item.text)}
+                onClick={() => handleLeftClick(item.pairId)}
                 className={`match-item ${matched ? 'matched' : ''} ${selected ? 'selected' : ''} ${wrong ? 'wrong' : ''}`}
               >
                 {item.text}
@@ -267,7 +266,7 @@ export function TrueFalseMode({ cards, language }: GameModeProps) {
   );
 }
 
-export function OpenMemoryMode({ cards, language }: GameModeProps) {
+export function OpenMemoryMode({ cards }: GameModeProps) {
   const [tiles, setTiles] = useState(() => buildOpenMemoryBoard(cards, 6));
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [matchedPairIds, setMatchedPairIds] = useState<string[]>([]);
@@ -292,10 +291,6 @@ export function OpenMemoryMode({ cards, language }: GameModeProps) {
     if (wrongUids) return;
     const clicked = tiles.find((t) => t.uid === tileUid);
     if (!clicked || matchedPairIds.includes(clicked.pairId)) return;
-
-    if (clicked.side === 'front' && isSpeechSupported()) {
-      speakText(clicked.text, language);
-    }
 
     if (!selectedUid) {
       setSelectedUid(tileUid);
