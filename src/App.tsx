@@ -61,6 +61,7 @@ export function App() {
   const [data, setData] = useState<AppData>(() => loadAppData());
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
   const [wordQuery, setWordQuery] = useState('');
+  const [wordSort, setWordSort] = useState<'recent' | 'az' | 'za'>('recent');
 
   const primaryDeck = data.decks[0] ?? DEFAULT_ENGLISH_DECK;
   const effectiveDecks = data.decks.length > 0 ? data.decks : [DEFAULT_ENGLISH_DECK];
@@ -141,14 +142,23 @@ export function App() {
 
   const filteredWords = useMemo(() => {
     const q = wordQuery.trim().toLowerCase();
-    if (!q) return data.cards;
-    return data.cards.filter(
-      (c) =>
-        c.front.toLowerCase().includes(q) ||
-        c.back.toLowerCase().includes(q) ||
-        (c.phonetic && c.phonetic.toLowerCase().includes(q)),
-    );
-  }, [data.cards, wordQuery]);
+    const list = q
+      ? data.cards.filter(
+          (c) =>
+            c.front.toLowerCase().includes(q) ||
+            c.back.toLowerCase().includes(q) ||
+            (c.phonetic && c.phonetic.toLowerCase().includes(q)),
+        )
+      : [...data.cards];
+
+    if (wordSort === 'az') {
+      return [...list].sort((a, b) => a.front.localeCompare(b.front, 'en', { sensitivity: 'base' }));
+    }
+    if (wordSort === 'za') {
+      return [...list].sort((a, b) => b.front.localeCompare(a.front, 'en', { sensitivity: 'base' }));
+    }
+    return list;
+  }, [data.cards, wordQuery, wordSort]);
 
   const handleRateCard = (card: Card, rating: ReviewRating) => {
     const updatedCard = scheduleCard(card, rating);
@@ -617,6 +627,17 @@ export function App() {
                     onChange={(e) => setWordQuery(e.target.value)}
                   />
                 </div>
+                <select
+                  className="select"
+                  style={{ width: 'auto', minWidth: 165 }}
+                  value={wordSort}
+                  onChange={(e) => setWordSort(e.target.value as 'recent' | 'az' | 'za')}
+                  aria-label="Ordenar palavras"
+                >
+                  <option value="recent">Mais recentes</option>
+                  <option value="az">Ordem: A → Z</option>
+                  <option value="za">Ordem: Z → A</option>
+                </select>
               </div>
 
               {filteredWords.length === 0 ? (
