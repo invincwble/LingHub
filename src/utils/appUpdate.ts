@@ -4,8 +4,36 @@ export interface ApkReleaseInfo {
   releaseUrl: string;
 }
 
+export const CURRENT_APP_TAG: string = import.meta.env.VITE_APP_TAG || 'dev';
+
 const GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/invincwble/LingHub/releases/latest';
 const GITHUB_RELEASES_FALLBACK = 'https://github.com/invincwble/LingHub/releases';
+
+function parseTagNumbers(tag: string): number[] {
+  return tag
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => Number.parseInt(n, 10))
+    .filter((n) => !Number.isNaN(n));
+}
+
+export function isNewerRelease(latestTag: string, currentTag: string): boolean {
+  if (!currentTag || currentTag === 'dev') return true;
+  if (latestTag.trim() === currentTag.trim()) return false;
+
+  const latestParts = parseTagNumbers(latestTag);
+  const currentParts = parseTagNumbers(currentTag);
+  const len = Math.max(latestParts.length, currentParts.length);
+
+  for (let i = 0; i < len; i += 1) {
+    const l = latestParts[i] ?? 0;
+    const c = currentParts[i] ?? 0;
+    if (l > c) return true;
+    if (l < c) return false;
+  }
+
+  return false;
+}
 
 export async function checkLatestApkRelease(): Promise<ApkReleaseInfo> {
   const response = await fetch(GITHUB_LATEST_RELEASE_API, {

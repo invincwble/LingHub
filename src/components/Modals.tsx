@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Download, ExternalLink, Languages, RefreshCw, Sparkles, Upload, X } from 'lucide-react';
 import type { AppData, AppSettings, Card, Deck } from '../types/anki';
-import { checkLatestApkRelease, type ApkReleaseInfo } from '../utils/appUpdate';
+import { checkLatestApkRelease, CURRENT_APP_TAG, isNewerRelease, type ApkReleaseInfo } from '../utils/appUpdate';
 import { translateWithGemini } from '../utils/gemini';
 import { getGoogleTranslateUrl, translateWithGoogle } from '../utils/translate';
 
@@ -527,12 +527,15 @@ export function SettingsBackupModal({
         <div className="flashcard-divider" />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-          <strong style={{ fontSize: '0.92rem' }}>Atualizar App (Android APK)</strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ fontSize: '0.92rem' }}>Atualizar App (Android APK)</strong>
+            {CURRENT_APP_TAG !== 'dev' && <span className="stat-label">{CURRENT_APP_TAG}</span>}
+          </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <button type="button" className="btn btn-sm" onClick={handleCheckUpdate} disabled={checkingUpdate}>
               <RefreshCw size={14} /> {checkingUpdate ? 'Verificando...' : 'Verificar Atualização'}
             </button>
-            {updateInfo && (
+            {updateInfo && isNewerRelease(updateInfo.tagName, CURRENT_APP_TAG) && (
               <a
                 className="btn btn-primary btn-sm"
                 href={updateInfo.apkUrl}
@@ -544,6 +547,11 @@ export function SettingsBackupModal({
               </a>
             )}
           </div>
+          {updateInfo && !isNewerRelease(updateInfo.tagName, CURRENT_APP_TAG) && (
+            <span style={{ fontSize: '0.84rem', color: 'var(--accent-review)', fontWeight: 600 }}>
+              Você já está na última versão ({CURRENT_APP_TAG})!
+            </span>
+          )}
           {updateError && <span style={{ fontSize: '0.82rem', color: 'var(--warning)' }}>{updateError}</span>}
         </div>
 
