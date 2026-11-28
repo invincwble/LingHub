@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Download, ExternalLink, Languages, Sparkles, Upload, X } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Download, ExternalLink, Languages, RefreshCw, Sparkles, Upload, X } from 'lucide-react';
 import type { AppData, AppSettings, Card, Deck } from '../types/anki';
+import { checkLatestApkRelease, type ApkReleaseInfo } from '../utils/appUpdate';
 import { translateWithGemini } from '../utils/gemini';
 import { getGoogleTranslateUrl, translateWithGoogle } from '../utils/translate';
 
@@ -388,6 +390,23 @@ export function SettingsBackupModal({
   onResetAll,
 }: SettingsBackupModalProps) {
   const [importError, setImportError] = useState('');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<ApkReleaseInfo | null>(null);
+  const [updateError, setUpdateError] = useState('');
+  const isNativeApp = Capacitor.isNativePlatform();
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateError('');
+    try {
+      const info = await checkLatestApkRelease();
+      setUpdateInfo(info);
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : 'Erro ao buscar atualização.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
@@ -476,21 +495,48 @@ export function SettingsBackupModal({
 
         <div className="flashcard-divider" />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="deck-desc">Apagar todos os baralhos e dados locais</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-danger"
-            onClick={() => {
-              if (window.confirm('Tem certeza que deseja restaurar os dados iniciais? Isso apagará seus cards atuais.')) {
-                onResetAll();
-                onClose();
-              }
-            }}
-          >
-            Resetar Tudo
-          </button>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <strong style={{ fontSize: '0.92rem' }}>Atualizar App (Android APK)</strong>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="button" className="btn btn-sm" onClick={handleCheckUpdate} disabled={checkingUpdate}>
+              <RefreshCw size={14} /> {checkingUpdate ? 'Verificando...' : 'Verificar Atualização'}
+            </button>
+            {updateInfo && (
+              <a
+                className="btn btn-primary btn-sm"
+                href={updateInfo.apkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ textDecoration: 'none' }}
+              >
+                <Download size={14} /> Baixar {updateInfo.tagName} (.apk)
+              </a>
+            )}
+          </div>
+          {updateError && <span style={{ fontSize: '0.82rem', color: 'var(--warning)' }}>{updateError}</span>}
         </div>
+
+        {!isNativeApp && (
+          <>
+            <div className="flashcard-divider" />
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="deck-desc">Apagar todos os baralhos e dados locais</span>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                onClick={() => {
+                  if (window.confirm('Tem certeza que deseja apagar todos os dados locais? Isso apagará seus baralhos atuais.')) {
+                    onResetAll();
+                    onClose();
+                  }
+                }}
+              >
+                Resetar Tudo
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
